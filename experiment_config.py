@@ -130,6 +130,10 @@ PAYOFF_DECREMENT_PER_ROUND = 5
 # making that round-1 figure £0.50/game for any group size.
 #   rate (GBP per GC)   = MAX_POUNDS_PER_GAME * N / STARTING_GC   (= N / 480)
 #   player GBP per game = player_gc * rate            (linear, UNCAPPED)
+# The rate PAID is the rate as PRINTED to participants (pounds_per_gc_shown:
+# rounded to 2 decimals, 3 for tiny groups), so GC × the printed rate always
+# matches the £ shown. Because of that rounding, the round-1 figure is only
+# approximately £0.50 (e.g. N=9 → £0.02/GC instead of £0.01875).
 # The conversion is deliberately uncapped: a player who backs the winner while
 # others stay split holds more than an equal share and can exceed £0.50 in a
 # game. Capping it would map different GC totals onto the same £ figure.
@@ -145,16 +149,30 @@ def pounds_per_gc(n_total_players):
     return MAX_POUNDS_PER_GAME * n_total_players / STARTING_GC
 
 
+def pounds_per_gc_shown(n_total_players):
+    """The GBP-per-GC rate exactly as printed to participants ("1 GC ≈ £x").
+
+    pounds_per_gc rounded to 2 decimals (3 for very small groups, so it never
+    rounds to £0.00). This is the rate actually PAID: pounds_for_game uses it, so
+    GC × the printed rate always equals the £ amount participants are shown.
+    Because of the rounding, round-1 equal-share pay is only approximately
+    MAX_POUNDS_PER_GAME (e.g. N=2: 0.004 vs exact 0.00417; N=9: 0.02 vs 0.01875).
+    """
+    v = pounds_per_gc(n_total_players)
+    return round(v, 2) if v >= 0.01 else round(v, 3)
+
+
 def pounds_for_game(player_gc, n_total_players):
-    """A player's per-game GC converted to GBP (linear, uncapped)."""
-    return round((player_gc or 0) * pounds_per_gc(n_total_players), 2)
+    """A player's per-game GC converted to GBP (linear, uncapped), at the
+    printed rate (pounds_per_gc_shown)."""
+    return round((player_gc or 0) * pounds_per_gc_shown(n_total_players), 2)
 
 
 def pounds_per_gc_display(n_total_players):
-    """1 GC in GBP as a display string; uses 3 decimals for very small groups so
-    it never rounds to £0.00."""
+    """1 GC in GBP as a display string — the same value pounds_for_game pays."""
     v = pounds_per_gc(n_total_players)
-    return '{:.2f}'.format(v) if v >= 0.01 else '{:.3f}'.format(v)
+    shown = pounds_per_gc_shown(n_total_players)
+    return '{:.2f}'.format(shown) if v >= 0.01 else '{:.3f}'.format(shown)
 
 
 def revenue_for_round(r):

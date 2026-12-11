@@ -175,7 +175,7 @@ class TestingUnderstanding(InstructionPage):
 
     # q -> (correct label, explanation shown after answering)
     ANSWER_KEY = {
-        1: ('T', 'The correct answer is <b>True</b>: in each round you vote for one of the two products by clicking a button.'),
+        1: ('T', 'The correct answer is <b>True</b>: in each round you vote for one of the two products by pressing 1 (left) or 0 (right).'),
         2: ('T', 'The correct answer is <b>True</b>: after each round, a chart shows how the votes were split between the two products.'),
         3: ('T', 'The correct answer is <b>True</b>: the revenue generated from the released New Product depends on the number of rounds it took to reach a consensus.'),
         4: ('F', 'The correct answer is <b>False</b>: if Jan endorsed Tao 5 times and Hans endorsed Tao 7 times, Hans has more shares of Tao and earns more GC.'),

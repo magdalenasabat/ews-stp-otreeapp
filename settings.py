@@ -73,7 +73,8 @@ ROOMS = [
 # to 'DEMO' or comment it out.)
 AUTH_LEVEL = 'STUDY'
 
-# In production (OTREE_PRODUCTION=1) the admin credentials and SECRET_KEY MUST
+# The admin USERNAME is fixed here. The admin PASSWORD and SECRET_KEY are never
+# written in this file: in production (OTREE_PRODUCTION=1) they MUST
 # come from environment variables: there is deliberately no fallback, so a
 # misconfigured server refuses to start instead of running with a password that
 # is written in this file. The fallbacks below apply to local development only.
@@ -89,7 +90,7 @@ def _required_env(name, dev_default):
     return dev_default
 
 
-ADMIN_USERNAME = _required_env('OTREE_ADMIN_USERNAME', 'admin')
+ADMIN_USERNAME = 'social-tipping'
 ADMIN_PASSWORD = _required_env('OTREE_ADMIN_PASSWORD', 'dev-only-password')
 
 DEMO_PAGE_INTRO_HTML = """

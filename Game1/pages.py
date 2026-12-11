@@ -6,7 +6,7 @@ from mouse_tracking import with_mouse_tracking
 
 # Every Page here records mouse-movement medians (Step opts out); see mouse_tracking.py.
 Page = with_mouse_tracking(Page)
-from experiment_config import pounds_for_game, pounds_per_gc, trial_server_timeout_s, BETWEEN_GAME_AUTOADVANCE_S
+from experiment_config import pounds_for_game, pounds_per_gc_shown, trial_server_timeout_s, BETWEEN_GAME_AUTOADVANCE_S
 from client_payload import PAYLOAD_FIELD, unpack_into, trial_keys, sanitize_trial_response
 from .models import Constants, _is_active, _counts_in_tally
 
@@ -282,7 +282,7 @@ class Summary(AutoAdvancePage):
         cumulative_gc     = round(sum(gc_by_game.values()), 1)
         cumulative_pounds = round(sum(gbp_by_game.values()), 2)
         # Persist the rate and running totals so the whole money picture is in the flat export.
-        self.player.game_rate         = pounds_per_gc(n_total)
+        self.player.game_rate         = pounds_per_gc_shown(n_total)
         self.player.cumulative_gc     = cumulative_gc
         self.player.cumulative_pounds = cumulative_pounds
         player_pounds_str     = '{:.2f}'.format(player_pounds)

@@ -213,7 +213,7 @@ Derived helpers (change behaviour only via the constants above): `revenue_for_ro
 | `real_world_currency_per_point` | 1 | **Required by oTree but unused** — payment is via Prolific, not oTree payoff. |
 | `participation_fee` | 0 | **Required by oTree but unused** — base pay is via Prolific. |
 | `REAL_WORLD_CURRENCY_CODE` | `GBP` | Display currency. |
-| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | env-overridable | Admin login (`OTREE_ADMIN_USERNAME` / `_PASSWORD`). |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `social-tipping` / env | Admin login. Username fixed in `settings.py`; password only from `OTREE_ADMIN_PASSWORD`. |
 
 **Other editable strings not in settings:** the post-game **Qualtrics URL** is hard-coded in
 `Exit/pages.py` (`InfoQuestions`); `Game2/models.py` still carries vestigial `OPTION_A='Alpha'` /
@@ -233,7 +233,7 @@ otree resetdb                        # required after ANY model field change
 **Local development**
 
 ```bash
-otree devserver                      # http://localhost:8000  (admin: rug123 / rug456&)
+otree devserver                      # http://localhost:8000  (admin user: social-tipping; password: OTREE_ADMIN_PASSWORD, dev fallback dev-only-password)
 ```
 Then open the admin, create a session from a config, and use the participant links.
 
@@ -262,11 +262,11 @@ browser** through its Trial (converting it into the missed-deadline flow). On `d
 browser can stall the group indefinitely.
 
 **Required environment variables in production** (the server refuses to start without the first
-three when `OTREE_PRODUCTION` is set — there is no fallback in `settings.py`):
+two when `OTREE_PRODUCTION` is set — there is no fallback in `settings.py`):
 
 | Variable | Why |
 |---|---|
-| `OTREE_ADMIN_USERNAME`, `OTREE_ADMIN_PASSWORD` | Admin login (the admin sees bots, session vars and all data). |
+| `OTREE_ADMIN_PASSWORD` | Admin password for user `social-tipping` (the admin sees bots, session vars and all data). |
 | `OTREE_SECRET_KEY` | Session signing. |
 | `OTREE_PRODUCTION=1` | **`prodserver` does not set this by itself.** Without it oTree runs in debug mode and prints a *Debug info* panel (template variables, round/game counters) at the bottom of every participant page. |
 
