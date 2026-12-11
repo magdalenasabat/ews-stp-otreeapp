@@ -1,0 +1,45 @@
+{% extends "global/Page.html" %}
+{% load otree static %}
+
+{% block title %}
+    <p style="text-align: center; color: #c0392b">Session ended early</p>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 540px; margin: 40px auto; text-align: center; font-family: system-ui, sans-serif;">
+    <p style="font-size: 18px;">
+        You did not respond in time on several rounds, so you have been
+        <b>automatically removed</b> from the study.
+    </p>
+    <p>
+        The remaining participants have continued without you.
+    </p>
+    <p>
+        <b>You will still receive your full participation fee</b> for the time you
+        have completed. You will now be redirected to Prolific.
+    </p>
+    <p style="color: #888; font-size: 14px; margin-top: 24px;">
+        Please remain on this page. You will be redirected automatically.
+    </p>
+    <p style="margin-top: 12px;">
+        If you are not redirected automatically,
+        <a href="{{ prolific_completion_url }}" target="_top" id="redirect-link">click here</a>.
+    </p>
+</div>
+
+<script>
+{# This is the terminal page for a dropped player (Exit.TimeoutExit). Their oTree #}
+{# pointer is already past every wait page — dropped players reach here by #}
+{# cascading through is_displayed=False pages — so there is nothing to advance; #}
+{# we simply redirect the top window to Prolific (Prolific refuses to load in the #}
+{# wrapper iframe, so break out via __extRedirect). #}
+(function () {
+    'use strict';
+    var url = '{{ prolific_completion_url|safe }}';
+    setTimeout(function () {
+        if (typeof window.__extRedirect === 'function') { window.__extRedirect(url); return; }
+        try { (window.top || window).location.href = url; } catch (e) { window.location.href = url; }
+    }, 4000);
+})();
+</script>
+{% endblock %}

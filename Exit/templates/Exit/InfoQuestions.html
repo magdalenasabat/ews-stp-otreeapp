@@ -1,0 +1,44 @@
+{% extends "global/Page.html" %}
+{% load otree static %}
+
+{% block title %}
+    <p style="text-align: center; color: #017AFF">Part 2: Questionnaires</p>
+{% endblock %}
+
+{% block content %}
+
+    <p>
+        By reaching this page, you have finished the game. Now, please fill out the second (and final) part of this study.
+        This part consists of a few short questionnaires inquiring about how you experienced the game, your personality,
+        your demographic characteristics, your personality and preferences. <br />
+        If you do not feel comfortable answering any of the questions your can leave them open.
+    </p>
+    <p>
+        <i>Please click on the 'Next' button below to begin filling out the questionnaires.</i>
+    </p>
+
+    {% if qualtrics_url %}
+    <div style="background:#f0f4ff; border:1px solid #c0d0f0; border-radius:6px; padding:14px 18px; margin: 16px 0; text-align:center;">
+        <p style="margin:0 0 6px 0;">Your anonymised participant ID is:</p>
+        <p style="font-size:1.4em; font-weight:bold; letter-spacing:0.05em; margin:0 0 10px 0;">{{ participant.label }}</p>
+        <p style="margin:0; color:#555; font-size:0.92em;">Please note it down — you may be asked to enter it in the next section.</p>
+    </div>
+    {% endif %}
+
+    <br>
+
+    <div style="text-align: center">
+        <a href="{{ qualtrics_url }}" target="_top" class="btn btn-primary otree-btn-next">Next</a>
+    </div>
+
+    <script>
+    document.addEventListener('keydown', function(e) {
+        if (e.code !== 'Space') return;
+        var tag = (document.activeElement || {}).tagName || '';
+        if (['INPUT','TEXTAREA','SELECT','BUTTON'].indexOf(tag) !== -1) return;
+        e.preventDefault();
+        document.querySelector('a.otree-btn-next').click();
+    });
+    </script>
+
+{% endblock %}

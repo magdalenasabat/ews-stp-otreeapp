@@ -1,0 +1,551 @@
+{% extends "global/Page.html" %}
+{% load otree static %}
+
+{% block title %}
+    <p style="text-align: center; color: #017AFF">Your first assignment: Board meeting notes</p>
+{% endblock %}
+
+{% block content %}
+<style>
+    .tr-container {
+        min-height: 380px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        user-select: none;
+    }
+    .tr-block { display: none; width: 100%; max-width: 640px; margin: 0 auto; }
+    .tr-block.active { display: block; }
+
+    {# Intro / done screens #}
+    .tr-intro, .tr-done { text-align: left; }
+    .tr-intro h3, .tr-done h3 { text-align: center; margin-bottom: 18px; }
+    .tr-intro p, .tr-done p { margin-bottom: 10px; }
+
+    {# Fixation #}
+    .tr-fixation {
+        font-size: 72px; font-weight: bold; line-height: 1;
+        font-family: "Courier New", monospace;
+    }
+
+    {# Chart container — same dimensions as main game #}
+    .tr-chart {
+        min-width: 310px; max-width: 400px;
+        height: 280px; margin: 0 auto;
+        background: #fff; border-radius: 4px;
+    }
+
+    {# Question prompt #}
+    .tr-prompt {
+        font-size: 19px; font-weight: 600; margin: 14px 0 10px 0;
+    }
+
+    {# Buttons #}
+    .tr-choice-row {
+        display: flex; justify-content: center;
+        gap: 80px; margin-top: 4px;
+    }
+    .tr-choice-btn {
+        font-size: 26px; padding: 16px 44px;
+        min-width: 150px; min-height: 66px;
+        touch-action: manipulation; font-weight: bold;
+    }
+    .tr-choice-btn:disabled { opacity: 0.55; }
+
+    {# Keycap badge shown inside a choice button (the "press 1 / 0" cue) #}
+    .keycap {
+        display: inline-block; min-width: 1.5em; margin-left: 10px;
+        padding: 2px 8px; font-family: "Courier New", monospace;
+        font-weight: 700; font-size: 0.72em; line-height: 1.2;
+        color: #017AFF; background: #fff; border: 2px solid #017AFF;
+        border-radius: 6px; box-shadow: 0 2px 0 #017AFF; vertical-align: middle;
+    }
+
+    {# Feedback #}
+    .tr-feedback-msg {
+        font-size: 26px; font-weight: 700; min-height: 40px;
+    }
+    .tr-feedback-slow    { color: #c0392b; }
+    .tr-feedback-wrong   { color: #c0392b; }   {# same as "too slow" #}
+
+    {# Progress counter #}
+    .tr-progress { color: #888; font-size: 13px; margin-top: 14px; }
+
+    .otree-btn-next, #form-submit-button, button[name="next"] { display: none !important; }
+</style>
+
+{# Highcharts needed for the voting distribution chart #}
+<script src="https://code.highcharts.com/highcharts.js"></script>
+
+<div class="tr-container" id="trContainer">
+
+    {# ---- Intro ---- #}
+    <div id="blockIntro" class="tr-block active">
+        <div class="tr-intro">
+            <h3>Your assignment: record the majority vote</h3>
+            <p>
+                You've been hired as a <b>secretary</b> at a start-up company that is developing new products. You attend board meetings where teams vote on
+                which product to endorse. Your job is to <b>quickly record which product the majority
+                is currently choosing</b>.
+            </p>
+            <p>
+                Each trial shows the <b>current vote distribution</b> as a chart and the names of the
+                two products. Press <b>1</b> for the left product or <b>0</b> for the right product —
+                as fast as you can.
+            </p>
+            <p>
+                Place your <b>left index finger on 1</b> and your <b>right index finger on 0</b> now.
+            </p>
+            <p>
+                Before each vote a <b>fixation cross</b> (a large <b>+</b>) briefly appears in the
+                centre of the screen. Please <b>look at it and stay focused</b> — the products
+                appear immediately after it and you only have a moment to respond.
+            </p>
+            <p>
+                You must respond within <b>5 seconds</b>. If you are too slow
+                or pick the wrong product, you will see feedback.
+                You will go through all examples first. Once you have seen them all,
+                you can move on as soon as you get <b>{{ TRAINING_PASS_STREAK }} correct in a row</b>.
+                A wrong answer or timeout resets your streak at any point, so keep your concentration!
+            </p>
+            <div style="text-align: center; margin-top: 24px;">
+                <button type="button" id="btnStart" class="btn btn-primary"
+                        style="font-size: 20px; padding: 12px 36px;">Start practice</button>
+                <p style="color:#888; font-size:13px; margin-top:6px; margin-bottom:0;">Press spacebar to continue</p>
+            </div>
+        </div>
+    </div>
+
+    {# ---- Fixation ---- #}
+    <div id="blockFixation" class="tr-block">
+        <div class="tr-fixation">+</div>
+    </div>
+
+    {# ---- Trial: Highcharts chart + buttons ---- #}
+    <div id="blockTrial" class="tr-block">
+        <div id="trChart" class="tr-chart"></div>
+        <div class="tr-prompt">What is the majority currently choosing?</div>
+        <div class="tr-choice-row">
+            <button type="button" id="btnLeft"  class="btn btn-primary tr-choice-btn"></button>
+            <button type="button" id="btnRight" class="btn btn-primary tr-choice-btn"></button>
+        </div>
+        <div class="tr-progress" id="trProgress"></div>
+    </div>
+
+    {# ---- Feedback (too slow / incorrect) ---- #}
+    <div id="blockFeedback" class="tr-block">
+        <div id="feedbackMsg" class="tr-feedback-msg tr-feedback-slow">Too slow — respond faster!</div>
+    </div>
+
+    {# ---- ITI blank ---- #}
+    <div id="blockBlank" class="tr-block">
+        <div style="min-height: 80px;">&nbsp;</div>
+    </div>
+
+    {# ---- Done ---- #}
+    <div id="blockDone" class="tr-block">
+        <div class="tr-done">
+            <h3>Practice complete ✓</h3>
+            <p id="doneMsg" style="text-align:center; font-size:18px;"></p>
+            <p style="text-align:center; color:#555; font-size:14px;">
+                Click below to continue.
+            </p>
+            <div style="text-align:center; margin-top:18px;">
+                <button type="button" id="btnContinue" class="btn btn-primary"
+                        style="font-size:20px; padding:12px 36px;">Continue</button>
+                <p style="color:#888; font-size:13px; margin-top:6px; margin-bottom:0;">Press spacebar to continue</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ---- Hidden form field (packed; see client_payload.py TRAINING_KEYS) ---- #}
+<input type="hidden" name="p" id="f_p" value="">
+
+<script>
+(function () {
+    'use strict';
+
+    {# ---------------------------------------------------------------- #}
+    {# Config (injected from server) #}
+    {# ---------------------------------------------------------------- #}
+    var CFG = {
+        deadlineMs:     {{ TRAINING_DEADLINE_MS }},
+        fixationMinMs:  {{ TRAINING_FIXATION_MIN_MS }},
+        fixationMaxMs:  {{ TRAINING_FIXATION_MAX_MS }},
+        feedbackMs:     {{ TRAINING_FEEDBACK_MS }},
+        itiMinMs:       {{ TRAINING_ITI_MIN_MS }},
+        itiMaxMs:       {{ TRAINING_ITI_MAX_MS }},
+        passStreak:     {{ TRAINING_PASS_STREAK }}   {# consecutive correct needed #}
+    };
+
+    {# ---------------------------------------------------------------- #}
+    {# Snapshot pool — static vote distributions for Phase 1 training. #}
+    {# 3 vote splits x 4 distinct name pairs per split x 2 side-orders = 24 trials. #}
+    {# Each pair is shown twice: once with the majority on the left, once on the #}
+    {# right, so side is fully counterbalanced within every split. #}
+    {# Names are deliberately NOT Greek letters and never appear in the real game #}
+    {# (which uses Greek-letter pairs), so practice stimuli stay distinct from #}
+    {# the actual products. #}
+    {# ---------------------------------------------------------------- #}
+    var TRAINING_SPLITS = [
+        { majority: 95, pairs: [['Oak','Beech'],     ['Birch','Maple'],   ['Ash','Aspen'],  ['Myrtle','Hornbeam']] },
+        { majority: 75, pairs: [['Chestnut','Whitebeam'],  ['Alder','Elm'],   ['Poplar','Willow'], ['Buckthorn','Crabapple']] },
+        { majority: 55, pairs: [['Pine','Larch'], ['Spruce','Fir'], ['Yew','Juniper'], ['Biloba','Sycamore']] }
+    ];
+    var SNAPSHOTS = [];
+    TRAINING_SPLITS.forEach(function (split) {
+        split.pairs.forEach(function (pair) {
+            SNAPSHOTS.push({ leftPct: split.majority,       leftName: pair[0], rightName: pair[1] });
+            SNAPSHOTS.push({ leftPct: 100 - split.majority, leftName: pair[0], rightName: pair[1] });
+        });
+    });
+    var POOL_SIZE = SNAPSHOTS.length;   {# 24 #}
+
+    function shuffleArray(arr) {
+        for (var i = arr.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+        }
+        return arr;
+    }
+    var pool    = shuffleArray(SNAPSHOTS.slice());
+    var poolIdx = 0;
+
+    {# ---------------------------------------------------------------- #}
+    {# Utilities #}
+    {# ---------------------------------------------------------------- #}
+    function $(id) { return document.getElementById(id); }
+    var D = {};
+    function setVal(k, v) {
+        D[k] = (v === null || v === undefined) ? '' : String(v);
+        var el = document.getElementById('f_p');
+        if (el) el.value = btoa(unescape(encodeURIComponent(JSON.stringify(D))));
+    }
+    function nowPerf() { return performance.now(); }
+    function nowIso()  { return new Date().toISOString(); }
+    function rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+    var ALL_BLOCKS = ['blockIntro','blockFixation','blockTrial',
+                      'blockFeedback','blockBlank','blockDone'];
+    function show(id) {
+        ALL_BLOCKS.forEach(function(b){ var el=$(b); if(el) el.classList.remove('active'); });
+        var t = $(id); if (t) t.classList.add('active');
+    }
+
+    {# ---------------------------------------------------------------- #}
+    {# Highcharts chart — same half-donut style as the main game Trial. #}
+    {# Re-rendered fresh for each snapshot so data is always current. #}
+    {# ---------------------------------------------------------------- #}
+    var _chart = null;
+    function renderChart(leftName, rightName, leftPct) {
+        var rightPct = 100 - leftPct;
+        if (_chart) {
+            try { _chart.destroy(); } catch(e) {}
+            _chart = null;
+        }
+        _chart = Highcharts.chart('trChart', {
+            chart: { animation: false, backgroundColor: '#ffffff', plotBackgroundColor: '#ffffff', plotBorderWidth: 0, plotShadow: false },
+            colors: ['#27ae60', '#e67e22'],
+            title: { text: 'Current votes', align: 'center', y: 80 },
+            credits: { enabled: false },
+            tooltip: { pointFormat: '{series.name}: <b>{point.percentage:.1f}%</b>' },
+            plotOptions: {
+                pie: {
+                    animation: false,
+                    dataLabels: {
+                        enabled: true, distance: -25,
+                        style: { fontWeight: 'italic', color: 'white' }
+                    },
+                    startAngle: -90, endAngle: 90,
+                    center: ['50%', '75%'], size: '100%'
+                }
+            },
+            series: [{
+                type: 'pie',
+                name: 'Percentage choosing:',
+                innerSize: '50%',
+                data: [
+                    [leftName  + ' (' + leftPct  + '%)', leftPct ],
+                    [rightName + ' (' + rightPct + '%)', rightPct]
+                ]
+            }]
+        });
+    }
+
+    {# ---------------------------------------------------------------- #}
+    {# State #}
+    {# ---------------------------------------------------------------- #}
+    var trials          = [];
+    var totalTimeouts   = 0;
+    var totalWrong      = 0;
+    var totalCorrect    = 0;
+    var trialIndex      = 0;   {# counts every trial across all passes #}
+    var allShownOnce    = false; {# true once first full pass of POOL_SIZE is done #}
+    var currentStreak   = 0;   {# consecutive correct in-time responses #}
+    var bestStreak      = 0;
+    var passed          = false;
+    var rtSum = 0, rtCount = 0;
+
+    var currentSnap    = null;
+    var correctSide    = null;
+    var snapOnsetPerf  = null;
+    var responseOpen   = false;
+    var deadlineTimerId = null;
+
+    {# Backgrounding the tab during the response window ends the practice trial as a #}
+    {# timeout (parity with the real task), so throttled timers can't be used to stall. #}
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden && responseOpen) onDeadline();
+    });
+
+    {# ---------------------------------------------------------------- #}
+    {# Form submission #}
+    {# ---------------------------------------------------------------- #}
+    var submitted = false;
+    function finishAndSubmit() {
+        if (submitted) return;
+        submitted = true;
+        setVal('a',        'True');
+        setVal('b', passed ? 'True' : 'False');
+        setVal('c',     trials.length);
+        setVal('d',         totalTimeouts);
+        setVal('e',     totalWrong);
+        setVal('g',   totalCorrect);
+        setVal('h',      bestStreak);
+        setVal('j',       Math.ceil(trialIndex / POOL_SIZE) || 1);
+        setVal('k',       rtCount > 0 ? (rtSum / rtCount).toFixed(3) : '');
+        setVal('l',      JSON.stringify(trials));
+
+        var form = document.getElementById('form') || document.querySelector('form.otree-form');
+        if (form) {
+            if (typeof form.requestSubmit === 'function') {
+                try { form.requestSubmit(); return; } catch(e) {}
+            }
+            form.submit();
+        }
+    }
+
+    {# ---------------------------------------------------------------- #}
+    {# Trial flow #}
+    {# ---------------------------------------------------------------- #}
+    function enterFixation() {
+        show('blockFixation');
+        var dur = rand(CFG.fixationMinMs, CFG.fixationMaxMs);
+        setTimeout(presentTrial, dur);
+    }
+
+    function resetButtonColors() {
+        var btnL = $('btnLeft'), btnR = $('btnRight');
+        btnL.classList.remove('btn-success', 'btn-danger');
+        btnR.classList.remove('btn-success', 'btn-danger');
+        btnL.classList.add('btn-primary');
+        btnR.classList.add('btn-primary');
+    }
+
+    function presentTrial() {
+        {# Wrap pool when exhausted and re-shuffle #}
+        if (poolIdx >= pool.length) {
+            poolIdx = 0;
+            shuffleArray(pool);
+        }
+        currentSnap = pool[poolIdx++];
+
+        var lp = currentSnap.leftPct;
+        var rp = 100 - lp;
+        correctSide = (lp > rp) ? 'left' : 'right';
+
+        {# Draw the Highcharts half-donut — same style as main game #}
+        renderChart(currentSnap.leftName, currentSnap.rightName, lp);
+
+        {# Reset button colours BEFORE showing trial to prevent flash from prior trial #}
+        resetButtonColors();
+        $('btnLeft').innerHTML  = currentSnap.leftName  + '<kbd class="keycap">1</kbd>';
+        $('btnRight').innerHTML = currentSnap.rightName + '<kbd class="keycap">0</kbd>';
+        $('btnLeft').disabled  = false;
+        $('btnRight').disabled = false;
+
+        {# Progress indicator: example count during first pass, then streak focus #}
+        if (!allShownOnce) {
+            $('trProgress').textContent =
+                'Example ' + (trialIndex + 1) + ' / ' + POOL_SIZE +
+                '  ·  Streak: ' + currentStreak + ' / ' + CFG.passStreak;
+        } else {
+            $('trProgress').textContent =
+                'All examples seen  ·  Streak: ' + currentStreak + ' / ' + CFG.passStreak + ' consecutive correct needed';
+        }
+
+        show('blockTrial');
+
+        {# Double-RAF onset — same pattern as main game #}
+        requestAnimationFrame(function() {
+            requestAnimationFrame(function() {
+                snapOnsetPerf = nowPerf();
+                responseOpen  = true;
+                deadlineTimerId = setTimeout(onDeadline, CFG.deadlineMs);
+            });
+        });
+    }
+
+    function onResponse(ev, side) {
+        ev.preventDefault();
+        if (!responseOpen) return;
+        var clickPerf = nowPerf();
+        var rt        = clickPerf - snapOnsetPerf;
+        {# Enforce the deadline via performance.now(): if the tab was backgrounded the #}
+        {# setTimeout may have been throttled, so a late click must count as a timeout. #}
+        if (rt > CFG.deadlineMs) { onDeadline(); return; }
+        responseOpen = false;
+        if (deadlineTimerId) { clearTimeout(deadlineTimerId); deadlineTimerId = null; }
+
+        var correct   = (side === correctSide);
+
+        if (correct) { totalCorrect++; currentStreak++; }
+        else         { totalWrong++;   currentStreak = 0; }
+        if (currentStreak > bestStreak) bestStreak = currentStreak;
+
+        rtSum += rt; rtCount++;
+
+        {# Visual: colour the clicked button #}
+        var clickedBtn = (side === 'left') ? $('btnLeft') : $('btnRight');
+        clickedBtn.classList.remove('btn-primary');
+        clickedBtn.classList.add(correct ? 'btn-success' : 'btn-danger');
+        $('btnLeft').disabled  = true;
+        $('btnRight').disabled = true;
+
+        trials.push({
+            trial:         trialIndex + 1,
+            left_product:  currentSnap.leftName,
+            right_product: currentSnap.rightName,
+            left_pct:      currentSnap.leftPct,
+            correct_side:  correctSide,
+            chosen_side:   side,
+            correct:       correct,
+            rt_ms:         Number(rt.toFixed(3)),
+            timed_out:     false,
+            onset_perf:    Number(snapOnsetPerf.toFixed(3)),
+            click_perf:    Number(clickPerf.toFixed(3)),
+            t_iso:         nowIso()
+        });
+
+        trialIndex++;
+
+        if (!correct) {
+            {# Show "Incorrect" feedback before next trial #}
+            var fMsg = $('feedbackMsg');
+            fMsg.textContent = 'Incorrect — choose the majority!';
+            fMsg.className = 'tr-feedback-msg tr-feedback-wrong';
+            show('blockFeedback');
+            setTimeout(afterTrial, CFG.feedbackMs);
+        } else {
+            {# Blank ITI then continue — jittered uniformly, same as the game fixation. #}
+            show('blockBlank');
+            setTimeout(afterTrial, rand(CFG.itiMinMs, CFG.itiMaxMs));
+        }
+    }
+
+    function onDeadline() {
+        if (!responseOpen) return;
+        responseOpen = false;
+        deadlineTimerId = null;
+        totalTimeouts++;
+        currentStreak = 0;  {# timeout resets streak #}
+
+        $('btnLeft').disabled  = true;
+        $('btnRight').disabled = true;
+
+        trials.push({
+            trial:         trialIndex + 1,
+            left_product:  currentSnap.leftName,
+            right_product: currentSnap.rightName,
+            left_pct:      currentSnap.leftPct,
+            correct_side:  correctSide,
+            chosen_side:   null,
+            correct:       false,
+            rt_ms:         null,
+            timed_out:     true,
+            onset_perf:    snapOnsetPerf !== null ? Number(snapOnsetPerf.toFixed(3)) : null,
+            click_perf:    null,
+            t_iso:         nowIso()
+        });
+
+        trialIndex++;
+
+        var fMsg = $('feedbackMsg');
+        fMsg.textContent = 'Too slow — respond faster!';
+        fMsg.className = 'tr-feedback-msg tr-feedback-slow';
+        show('blockFeedback');
+        setTimeout(afterTrial, CFG.feedbackMs);
+    }
+
+    function afterTrial() {
+        {# Mark first full pass once all pool snapshots have been seen once. #}
+        if (!allShownOnce && trialIndex >= POOL_SIZE) {
+            allShownOnce = true;
+        }
+
+        {# Criterion: must have seen every example at least once AND have #}
+        {# TRAINING_PASS_STREAK consecutive correct in-time responses. #}
+        if (allShownOnce && currentStreak >= CFG.passStreak) {
+            showDone();
+            return;
+        }
+
+        enterFixation();
+    }
+
+    function showDone() {
+        passed = true;
+        $('doneMsg').innerHTML =
+            'You achieved <b>' + CFG.passStreak + ' correct in a row</b> (' +
+            totalCorrect + ' correct across ' + trialIndex + ' trials total). ' +
+            'You are ready to move on!';
+        show('blockDone');
+    }
+
+    {# ---------------------------------------------------------------- #}
+    {# Wire up #}
+    {# ---------------------------------------------------------------- #}
+    $('btnStart').addEventListener('click', function() { enterFixation(); });
+    $('btnContinue').addEventListener('click', finishAndSubmit);
+
+    document.addEventListener('keydown', function(ev) {
+        if (ev.repeat) return;
+        var key = ev.key;
+
+        {# Spacebar: advance whichever navigation button is currently visible. #}
+        if (ev.code === 'Space') {
+            var tag = (document.activeElement || {}).tagName || '';
+            if (['INPUT','TEXTAREA','SELECT','BUTTON'].indexOf(tag) !== -1) return;
+            if ($('blockIntro').classList.contains('active')) {
+                ev.preventDefault();
+                $('btnStart').click();
+                return;
+            }
+            if ($('blockDone').classList.contains('active')) {
+                ev.preventDefault();
+                $('btnContinue').click();
+                return;
+            }
+            return; {# do nothing during trial/fixation/feedback phases #}
+        }
+
+        {# 1 / 0: trial response keys (only when a trial is open). #}
+        if (!responseOpen) return;
+        if (key === '1') {
+            ev.preventDefault();
+            onResponse(ev, 'left');
+        } else if (key === '0') {
+            ev.preventDefault();
+            onResponse(ev, 'right');
+        }
+    });
+
+})();
+</script>
+{% endblock %}

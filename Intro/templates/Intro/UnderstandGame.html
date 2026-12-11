@@ -1,0 +1,42 @@
+{% extends "global/Page.html" %}
+{% load otree static %}
+
+{% block title %}
+    <p style="text-align: center; color: #017AFF">Product launch task</p>
+{% endblock %}
+
+{% block content %}
+
+    <p style="text-align: center; color: #017AFF">Understanding of the task</p>
+
+     <p style="text-align: center"><br><i>After answering these 5 questions, do you feel like you understand the task well enough and
+         are ready to start playing it or would you like to re-read the instructions one more time?</i></p><br>
+
+    <div style="text-align: center">
+        <button name="undRedo" value="False" class="btn btn-primary btn-large">I am ready to start the game</button>
+        &nbsp;
+        &nbsp;
+        &nbsp;
+        <button name="undRedo" value="True" class="btn btn-primary btn-large">I want to read the instructions again</button>
+    </div>
+
+    <p id="spacebar-hint" style="text-align:center; color:#888; font-size:13px; margin-top:8px;">
+        Press spacebar to start the game
+    </p>
+
+    <script>
+    {# Spacebar advances via "I am ready to start the game". The global handler in #}
+    {# global/Page.html only matches button[name="next"] / .otree-btn-next, so it #}
+    {# never fires for these form buttons. #}
+    document.addEventListener('keydown', function(e) {
+        if (e.code !== 'Space') return;
+        var tag = (document.activeElement || {}).tagName || '';
+        {# If a button already has focus, let the browser activate that one natively. #}
+        if (['INPUT','TEXTAREA','SELECT','BUTTON'].indexOf(tag) !== -1) return;
+        e.preventDefault();
+        var btn = document.querySelector('button[name="undRedo"][value="False"]');
+        if (btn && !btn.disabled) btn.click();
+    });
+    </script>
+
+{% endblock %}

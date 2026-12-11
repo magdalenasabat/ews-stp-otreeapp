@@ -1,0 +1,23 @@
+table,variable,type,description
+participants,participant_id,string,Anonymous key; links all tables
+participants,session_id,string,Session the participant belongs to
+participants,session_id_n,int,Numeric session id (matches session_id)
+participants,status,string,completed | dropped_out | declined | incomplete
+participants,consented,int,1 = consented on the IN survey
+participants,training_passed,int,1 = reached the practice criterion
+participants,n_games_played,int,Number of games with >=1 round
+participants,total_gc / total_pounds,float,Final cumulative earnings
+participants,age / gender / conformity_score / clarity_rating,mixed,From the OUT questionnaire (completers only)
+trials,participant_id / session_id,string,Foreign keys
+trials,session_id_n,int,Numeric session id (matches session_id)
+trials,game,int,1-5 (Game1 = Tao/Eta; 2-5 = shuffled Greek pairs)
+trials,round,int,Within-game round (game stops at consensus)
+trials,chosen_product,string,Product endorsed this round
+trials,rt_ms,float,Reaction time (ms); blank on timeout
+trials,timed_out,int,1 = no in-time response
+trials,timeout_resolution,string,'' | majority_vote | left_game | dropped_out | withdrew
+trials,earned_share,int,1 = vote counted toward the launched product's payout
+trials,shown_pct_a / shown_pct_b,float,Vote distribution shown to the participant
+sessions,session_id,string,Anonymous session key
+sessions,session_id_n,int,Numeric session id (matches session_id)
+sessions,n_participants / n_bots,int,Real players / hidden algorithmic agents

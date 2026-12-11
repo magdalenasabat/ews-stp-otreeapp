@@ -1,0 +1,284 @@
+{% extends "otree/Page.html" %}
+
+{# Hide oTree's built-in page-timeout widget (the orange alert-warning box) in the
+   <head> so it never paints — pages with timeout_seconds (Trial, between-game,
+   instruction pages) manage their own countdown. Placing this in app_styles (head)
+   instead of global_scripts (end of body) prevents the brief orange flash. #}
+{% block app_styles %}
+    <style>
+        .otree-timer, .otree-timeout, #otree-timeout,
+        div[id^="otree-timeout"] { display: none !important; }
+    </style>
+{% endblock %}
+
+{% block global_scripts %}
+<script>
+{# --------------------------------------------------------------------------- #}
+{# Auto-forward into the persistent audio wrapper. #}
+{# If a participant page is opened UNFRAMED (a direct room link, or an admin / #}
+{# Sessions preview link), bootstrap it into /static/global/wrapper.html, which #}
+{# reloads this same URL inside its iframe so countdown beeps work on every #}
+{# browser. Runs once at entry — once inside the wrapper every page is framed, #}
+{# so this is a no-op for all later navigations. The wrapper has a watchdog that #}
+{# falls back to the unframed page if framing is ever blocked. #}
+{# --------------------------------------------------------------------------- #}
+(function () {
+    'use strict';
+    try {
+        if (window.top === window.self) {                       {# unframed #}
+            var here = window.location.pathname + window.location.search;
+            if (here.indexOf('/static/global/wrapper.html') === -1) {
+                window.location.replace('/static/global/wrapper.html?next=' + encodeURIComponent(here));
+            }
+        }
+    } catch (e) {}
+})();
+</script>
+<script>
+{# --------------------------------------------------------------------------- #}
+{# Persistent-audio bridge. #}
+{# The experiment runs inside a same-origin iframe on /static/global/wrapper.html, #}
+{# which owns the AudioContext (see that file for the why). Here we: #}
+{# • relay the first user gesture up to the wrapper so it can unlock audio; #}
+{# • expose window.__beep(freq,ms) that asks the wrapper to play a tone #}
+{# (falls back to a local AudioContext when NOT framed — admin preview / dev); #}
+{# • expose window.__extRedirect(url) that breaks OUT of the iframe for external #}
+{# sites (Qualtrics / Prolific refuse to load inside a frame). #}
+{# --------------------------------------------------------------------------- #}
+(function () {
+    'use strict';
+    var framed = false;
+    try {
+        framed = (window.parent && window.parent !== window &&
+                  window.parent.location.origin === window.location.origin);
+    } catch (e) { framed = false; }
+
+    if (framed) {
+        var relay = function () {
+            try { window.parent.postMessage({ otype: 'gesture' }, window.location.origin); } catch (e) {}
+            document.removeEventListener('pointerdown', relay, true);
+            document.removeEventListener('keydown', relay, true);
+        };
+        document.addEventListener('pointerdown', relay, true);
+        document.addEventListener('keydown', relay, true);
+    }
+
+    var localCtx = null;
+    window.__beep = function (freq, durMs) {
+        if (framed) {
+            try { window.parent.postMessage({ otype: 'beep', freq: freq, dur: durMs }, window.location.origin); return; } catch (e) {}
+        }
+        try {
+            if (!localCtx) localCtx = new (window.AudioContext || window.webkitAudioContext)();
+            var c = localCtx;
+            var go = function () {
+                var osc = c.createOscillator(), gain = c.createGain();
+                osc.connect(gain); gain.connect(c.destination);
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.4, c.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + durMs / 1000);
+                osc.start(c.currentTime); osc.stop(c.currentTime + durMs / 1000);
+            };
+            if (c.state === 'suspended') c.resume().then(go); else go();
+        } catch (e) {}
+    };
+
+    {# Unframed path (admin / Sessions preview): unlock the local fallback context #}
+    {# on the first user gesture of each page. Makes direct-link testing reliable on #}
+    {# Chrome (already primed by the SoundCheck). Safari/Firefox still can't play the #}
+    {# gesture-less countdown beep when unframed — that's what the wrapper is for on #}
+    {# the real participant path. #}
+    if (!framed) {
+        var localUnlock = function () {
+            try {
+                if (!localCtx) localCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (localCtx.state === 'suspended') localCtx.resume();
+            } catch (e) {}
+            document.removeEventListener('pointerdown', localUnlock, true);
+            document.removeEventListener('keydown', localUnlock, true);
+        };
+        document.addEventListener('pointerdown', localUnlock, true);
+        document.addEventListener('keydown', localUnlock, true);
+    }
+
+    window.__extRedirect = function (url) {
+        try { (window.top || window).location.href = url; } catch (e) { window.location.href = url; }
+    };
+})();
+</script>
+<script>
+(function () {
+    'use strict';
+
+    {# Inject "Press spacebar to continue" hint right after the oTree Next button — #}
+    {# but ONLY when that button is actually visible. Pages that hide the Next #}
+    {# button (Training, TestingUnderstanding, Trial) drive their own custom #}
+    {# buttons and provide their own hints, so injecting here would double them. #}
+    function injectHint() {
+        var btn = document.querySelector('button[name="next"], .otree-btn-next');
+        if (!btn || btn.offsetParent === null || document.getElementById('spacebar-hint')) return;
+        var hint = document.createElement('p');
+        hint.id = 'spacebar-hint';
+        hint.style.cssText = 'text-align:center; color:#888; font-size:13px; margin-top:6px; margin-bottom:0;';
+        hint.textContent = 'Press spacebar to continue';
+        btn.parentNode.insertBefore(hint, btn.nextSibling);
+    }
+
+    {# Global spacebar → Next, but only when the Next button is actually visible. #}
+    {# Pages with custom navigation (e.g. GameInstructions) have their own listeners #}
+    {# that handle Space for their specific buttons; this fires as a fallback and #}
+    {# is harmless when both fire simultaneously. #}
+    document.addEventListener('keydown', function (e) {
+        if (e.code !== 'Space') return;
+        var tag = (document.activeElement || {}).tagName || '';
+        if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].indexOf(tag) !== -1) return;
+        var btn = document.querySelector('button[name="next"], .otree-btn-next');
+        {# offsetParent === null means the button (or an ancestor) is display:none #}
+        if (btn && btn.offsetParent !== null && !btn.disabled) {
+            e.preventDefault();
+            btn.click();
+        }
+    });
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', injectHint);
+    } else {
+        injectHint();
+    }
+})();
+</script>
+
+{# Instruction-phase countdown banner. Rendered only on pages that expose
+   js_vars.instr_deadline_ms (the InstructionPage subclasses in Intro). This is a
+   DISPLAY-ONLY clock: the actual auto-advance at the deadline is done by oTree's
+   own page timeout (timeout_seconds = remaining budget), which submits WITHOUT
+   running form validation. We must NOT submit the form here — a plain submit
+   would trigger validation ("Please fix the errors") on the comprehension pages.
+   oTree's own timeout widget is hidden so it never double-shows. #}
+<style>
+    .otree-timer, #otree-timeout, .otree-timeout { display: none !important; }
+    #instr-timer {
+        position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
+        z-index: 99999; background: #017AFF; color: #fff;
+        padding: 6px 16px; border-radius: 16px;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        font-size: 14px; font-weight: 600; box-shadow: 0 2px 6px rgba(0,0,0,.25);
+    }
+    #instr-timer.warn { background: #c0392b; }
+</style>
+<script>
+(function () {
+    'use strict';
+    function start() {
+        var jv = window.js_vars || {};
+        var deadline = jv.instr_deadline_ms;          {# epoch ms, or undefined on game pages #}
+        if (!deadline) return;
+
+        var el = document.createElement('div');
+        el.id = 'instr-timer';
+        document.body.appendChild(el);
+
+        function tick() {
+            var remaining = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+            var m = Math.floor(remaining / 60), s = remaining % 60;
+            el.textContent = 'Time left: ' + m + ':' + (s < 10 ? '0' : '') + s;
+            el.classList.toggle('warn', remaining <= 60);
+            {# Display only — oTree's own (hidden) page timeout does the validation-free #}
+            {# auto-advance when the deadline is reached. #}
+            if (remaining <= 0) return;
+            setTimeout(tick, 250);
+        }
+        tick();
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', start);
+    } else {
+        start();
+    }
+})();
+</script>
+
+{# Auto-advance countdown shown BELOW the Next button on the between-game pages
+   (results / next-game intro), for pages that expose js_vars.auto_advance_s.
+   Display only: oTree's own (hidden) page timeout does the actual auto-advance,
+   so a slow reader can't hold up the group between games. #}
+<script>
+(function () {
+    'use strict';
+    function start() {
+        var jv = window.js_vars || {};
+        var total = jv.auto_advance_s;
+        if (!total) return;
+        var btn = document.querySelector('button[name="next"], .otree-btn-next, #form-submit-button');
+        if (!btn) return;
+
+        var box = document.createElement('p');
+        box.id = 'auto-advance-note';
+        box.style.cssText = 'text-align:center; color:#888; font-size:13px; margin-top:10px; margin-bottom:0;';
+        var host = document.getElementById('spacebar-hint') || btn;
+        host.parentNode.insertBefore(box, host.nextSibling);
+
+        var endAt = Date.now() + total * 1000;
+        function tick() {
+            var remaining = Math.max(0, Math.round((endAt - Date.now()) / 1000));
+            var m = Math.floor(remaining / 60), s = remaining % 60;
+            box.innerHTML = 'If you don’t press <b>Next</b>, you will continue automatically in '
+                          + m + ':' + (s < 10 ? '0' : '') + s + '.';
+            if (remaining <= 0) return;   {# oTree's page timeout performs the advance #}
+            setTimeout(tick, 250);
+        }
+        tick();
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', start);
+    } else {
+        start();
+    }
+})();
+</script>
+{# Mouse tracking (see mouse_tracking.py). Sums pointer travel in window diagonals
+   and counts mouse move events on this page; keeps hidden input "m" = "path,count"
+   in the page form current so every submission (incl. oTree timeout auto-submit)
+   carries it. Touch and pen input are ignored. The server keeps only per-
+   participant averages and ignores the value on pages that do not track. #}
+<script>
+(function () {
+    'use strict';
+    var path = 0, count = 0, lx = null, ly = null, input = null;
+    function diag() {
+        return Math.sqrt(window.innerWidth * window.innerWidth + window.innerHeight * window.innerHeight) || 1;
+    }
+    function ensure() {
+        if (input) return input;
+        var f = document.getElementById('form');
+        if (!f) return null;
+        input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'm';
+        f.appendChild(input);
+        return input;
+    }
+    function write() {
+        var el = ensure();
+        if (el) el.value = path.toFixed(4) + ',' + count;
+    }
+    document.addEventListener('pointermove', function (e) {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        count++;
+        if (lx !== null) {
+            var dx = e.clientX - lx, dy = e.clientY - ly;
+            path += Math.sqrt(dx * dx + dy * dy) / diag();
+        }
+        lx = e.clientX; ly = e.clientY;
+    }, { passive: true });
+    setInterval(write, 250);
+    window.addEventListener('pagehide', write);
+    document.addEventListener('submit', write, true);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', write);
+    } else {
+        write();
+    }
+})();
+</script>
+{% endblock %}

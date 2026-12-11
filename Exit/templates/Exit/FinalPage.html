@@ -1,0 +1,27 @@
+{% extends "global/Page.html" %}
+{% load otree static %}
+
+{% block title %}
+    <p style="text-align: center; color: #017AFF">Thank you!</p>
+{% endblock %}
+
+{% block content %}
+<p>
+    You have reached the end of the study. Thank you very much for your participation!
+</p>
+<p>
+    Please click the button below to complete your submission on Prolific and receive your payment.
+</p>
+
+<br>
+
+<div style="text-align: center">
+    <button type="button"
+            class="btn btn-primary"
+            style="font-size: 18px; padding: 12px 36px;"
+            onclick="window.__extRedirect(js_vars.link);">
+        Go to debriefing
+    </button>
+</div>
+
+{% endblock %}

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Experiment</title>
+    <style>
+        html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; }
+        #exp { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+    </style>
+</head>
+<body>
+    <iframe id="exp" allow="autoplay; fullscreen" src="about:blank"></iframe>
+
+    <script>
+    (function () {
+        'use strict';
+
+        var ROOM = 'live_room';
+        function sameOriginPath(raw) {
+            if (!raw) return null;
+            try {
+                var u = new URL(raw, window.location.origin);
+                if (u.origin !== window.location.origin) return null;
+                return u.pathname + u.search + u.hash;
+            } catch (e) { return null; }
+        }
+        var nextParam = null;
+        try { nextParam = new URLSearchParams(window.location.search).get('next'); } catch (e) {}
+        var target = sameOriginPath(nextParam) || ('/room/' + ROOM + '/' + (window.location.search || ''));
+
+        var frame = document.getElementById('exp');
+        frame.src = target;
+
+        var loadedOK = false;
+        frame.addEventListener('load', function () {
+            try {
+                var href = frame.contentWindow.location.href;
+                if (href && href !== 'about:blank') loadedOK = true;
+            } catch (e) {  }
+        });
+        setTimeout(function () {
+            if (!loadedOK) window.location.replace(target);
+        }, 5000);
+
+        var ctx = null;
+        function ensureCtx() {
+            if (!ctx) {
+                try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+            }
+            return ctx;
+        }
+        function unlock() {
+            var c = ensureCtx();
+            if (c && c.state === 'suspended') c.resume();
+        }
+        function beep(freq, durMs) {
+            var c = ensureCtx();
+            if (!c) return;
+            var go = function () {
+                var osc  = c.createOscillator();
+                var gain = c.createGain();
+                osc.connect(gain); gain.connect(c.destination);
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.4, c.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + durMs / 1000);
+                osc.start(c.currentTime);
+                osc.stop(c.currentTime + durMs / 1000);
+            };
+            if (c.state === 'suspended') c.resume().then(go); else go();
+        }
+
+        window.addEventListener('message', function (ev) {
+            if (ev.origin !== window.location.origin) return;
+            var d = ev.data || {};
+            if (d.otype === 'gesture')      unlock();
+            else if (d.otype === 'beep')    beep(d.freq, d.dur);
+        });
+    })();
+    </script>
+</body>
+</html>

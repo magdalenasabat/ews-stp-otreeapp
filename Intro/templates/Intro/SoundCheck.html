@@ -1,0 +1,125 @@
+{% extends "global/Page.html" %}
+{% load otree static %}
+
+{% block title %}
+    <p style="text-align: center; color: #017AFF">Sound check</p>
+{% endblock %}
+
+{% block content %}
+<style>
+    .sc-center { text-align: center; margin: 28px auto; max-width: 520px; }
+    .sc-btn { font-size: 17px; padding: 10px 30px; margin: 8px; }
+    .sc-warning {
+        background: #fff8e1; border-left: 4px solid #f39c12;
+        padding: 12px 16px; border-radius: 4px;
+        font-size: 15px; margin: 16px 0; text-align: left;
+    }
+    {# Hide oTree's default next button — we submit manually #}
+    .otree-btn-next, #form-submit-button, button[name="next"] { display: none !important; }
+</style>
+
+{# Single packed field (see client_payload.py SOUND_CHECK_KEYS): a = passed, b = attempts #}
+<input type="hidden" name="p" id="f_p" value="">
+
+<div class="sc-center">
+    <p style="font-size:16px;">
+        This experiment uses audio cues to signal the start of each voting round.
+        Please make sure your <b>speakers or headphones are turned on</b> before continuing.
+    </p>
+
+    <p style="font-size:15px; color:#555; background:#f0f7ff;
+              border-left:4px solid #017AFF; padding:10px 14px;
+              border-radius:4px; text-align:left; margin-top:4px;">
+        <b>Keyboard tip:</b> On every page of this study you can press the
+        <kbd>Space bar</kbd> instead of clicking the Next button.
+    </p>
+
+    <p>
+        <button type="button" class="btn btn-primary sc-btn" id="btnPlay">
+            ▶ Play beep
+        </button>
+    </p>
+
+    <div id="scYesNo" style="display:none;">
+        <p style="font-size:16px; margin-bottom:8px;">Did you hear the beep?</p>
+        <button type="button" class="btn btn-success sc-btn" id="btnYes">Yes</button>
+        <button type="button" class="btn btn-danger  sc-btn" id="btnNo">No</button>
+    </div>
+
+    <div id="scWarning" class="sc-warning" style="display:none;">
+        <b>⚠ Sound does not seem to be working.</b><br>
+        Please make sure your volume is turned up and try once more. If it still doesn't
+        work, you can continue — pay extra attention to the on-screen countdown numbers
+        instead of audio cues.
+        <br><br>
+        <button type="button" class="btn btn-secondary sc-btn" id="btnContinue">
+            Continue anyway
+        </button>
+    </div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+
+    var attempts = 0;
+
+    function playBeep(freq, durationMs) {
+        try {
+            var ctx = new (window.AudioContext || window.webkitAudioContext)();
+            var osc = ctx.createOscillator();
+            var gain = ctx.createGain();
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.4, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durationMs / 1000);
+            osc.start(ctx.currentTime);
+            osc.stop(ctx.currentTime + durationMs / 1000);
+        } catch (e) { {# AudioContext blocked — user will click again #} }
+    }
+
+    function submitResult(passed) {
+        document.getElementById('f_p').value = btoa(JSON.stringify({ a: passed ? 'True' : 'False', b: String(attempts) }));
+        {# Trigger the hidden oTree next button #}
+        var btn = document.querySelector('button[name="next"], .otree-btn-next, #form-submit-button');
+        if (btn) {
+            btn.style.removeProperty('display');
+            btn.click();
+        } else {
+            document.querySelector('form').submit();
+        }
+    }
+
+    document.getElementById('btnPlay').addEventListener('click', function () {
+        playBeep(880, 300);
+        setTimeout(function () { playBeep(660, 200); }, 350);
+        document.getElementById('scYesNo').style.display = 'block';
+    });
+
+    document.getElementById('btnYes').addEventListener('click', function () {
+        attempts += 1;
+        submitResult(true);
+    });
+
+    document.getElementById('btnNo').addEventListener('click', function () {
+        attempts += 1;
+        if (attempts >= 3) {
+            document.getElementById('scYesNo').style.display   = 'none';
+            document.getElementById('scWarning').style.display = 'block';
+        } else {
+            {# Play again automatically and let them retry #}
+            playBeep(880, 300);
+            setTimeout(function () { playBeep(660, 200); }, 350);
+        }
+    });
+
+    document.getElementById('btnContinue').addEventListener('click', function () {
+        submitResult(false);
+    });
+
+})();
+</script>
+
+{% endblock %}

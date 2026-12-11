@@ -1,0 +1,449 @@
+{% extends "global/Page.html" %}
+{% load otree static %}
+
+{% block title %}
+    <p style="text-align: center; color: #017AFF">Product launch task</p>
+{% endblock %}
+
+{% block content %}
+<style>
+    .rt-container {
+        min-height: 360px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        user-select: none;
+    }
+    .rt-block { display: none; width: 100%; }
+    .rt-block.active { display: block; }
+    .rt-fixation {
+        font-size: 72px; font-weight: bold; line-height: 1;
+        font-family: "Courier New", monospace;
+    }
+    .rt-ready { font-size: 32px; font-weight: bold; }
+    .rt-countdown { font-size: 96px; font-weight: bold; line-height: 1; margin: 30px 0; }
+    .rt-countdown-label { font-size: 20px; color: #555; margin-bottom: 10px; }
+    .rt-hint { margin-top: 14px; color: #666; font-size: 15px; }
+    .rt-prompt { font-size: 15px; color: #555; margin-bottom: 6px; }
+    .rt-choice-row {
+        display: flex; justify-content: center;
+        gap: 80px; margin-top: 28px;
+    }
+    .rt-choice-btn {
+        font-size: 28px; padding: 18px 48px;
+        min-width: 160px; min-height: 72px;
+        touch-action: manipulation;
+    }
+    .rt-choice-btn:disabled { opacity: 0.55; }
+    {# Keycap badge shown inside a choice button (the "press 1 / 0" cue) #}
+    .keycap {
+        display: inline-block; min-width: 1.5em; margin-left: 10px;
+        padding: 2px 8px; font-family: "Courier New", monospace;
+        font-weight: 700; font-size: 0.7em; line-height: 1.2;
+        color: #017AFF; background: #fff; border: 2px solid #017AFF;
+        border-radius: 6px; box-shadow: 0 2px 0 #017AFF; vertical-align: middle;
+    }
+    .rt-chart { min-width: 310px; max-width: 400px; height: 280px; margin: 0 auto; background: #fff; border-radius: 4px; }
+    .rt-feedback { color: #c0392b; font-size: 20px; font-weight: 600;
+        margin-top: 14px; min-height: 24px; }
+    .otree-btn-next, #form-submit-button, button[name="next"] { display: none !important; }
+</style>
+
+<div class="rt-container" id="rtContainer">
+    {# ---------- Pre-experiment countdown (round 1 only) ---------- #}
+    <div id="blockCountdown" class="rt-block">
+        <div class="rt-countdown-label">Get ready for the next board meeting.</div>
+        <div id="rtCountdownNumber" class="rt-countdown">60</div>
+        <div class="rt-hint">
+            You will be choosing between <b>{{ option_a }}</b> and <b>{{ option_b }}</b>.<br>
+            Place your <b>left index finger on 1</b> and your <b>right index finger on 0</b>.<br>
+            You have <b>5 seconds</b> to respond each round.<br>
+        </div>
+    </div>
+
+    {# ---------- Ready block ---------- #}
+    <div id="blockReady" class="rt-block">
+        <div class="rt-ready">Get ready...</div>
+    </div>
+
+    {# ---------- Previous-round results ---------- #}
+    <div id="blockResults" class="rt-block">
+        {% if prev_results %}
+            <p class="rt-prompt">
+                Round {{ round_number }} - generated revenue <b style="color:#017AFF;">{{ group_payoff }} GC</b> if consensus
+            </p>
+            <p class="rt-prompt"><b>Round {{ prev_results.round_number }} results</b></p>
+            <div id="rtChart" class="rt-chart"></div>
+        {% endif %}
+    </div>
+
+    {# ---------- Fixation ---------- #}
+    <div id="blockFixation" class="rt-block">
+        <div class="rt-fixation">+</div>
+    </div>
+
+    {# ---------- Choice block ---------- #}
+    <div id="blockChoice" class="rt-block">
+        {% if not prev_results %}
+        <p class="rt-prompt">
+            Round {{ round_number }} - generated revenue <b style="color:#017AFF;">{{ group_payoff }} GC</b> if consensus
+        </p>
+        {% endif %}
+        <div class="rt-choice-row">
+            <button type="button" id="btnLeft"  class="btn btn-primary rt-choice-btn"></button>
+            <button type="button" id="btnRight" class="btn btn-primary rt-choice-btn"></button>
+        </div>
+        <div id="rtFeedback" class="rt-feedback"></div>
+    </div>
+</div>
+
+{# ---------- Hidden form field (packed; see client_payload.py) ---------- #}
+<input type="hidden" name="p" id="f_p" value="">
+
+{% if prev_results %}
+<script src="https://code.highcharts.com/highcharts.js"></script>
+{% endif %}
+
+<script>
+(function () {
+    'use strict';
+
+    var CFG = {
+        roundNumber:        {{ round_number }},
+        hasPrevResults:     {% if prev_results %}true{% else %}false{% endif %},
+        countdownDuration:  {{ COUNTDOWN_DURATION_MS }},
+        responseDeadline:   {{ RESPONSE_DEADLINE_MS }},
+        resultsDuration:    {{ RESULTS_DURATION_MS }},
+        readyDuration:      {{ READY_DURATION_MS }},
+        fixationRound1:     {{ FIXATION_ROUND1_MS }},
+        fixationMin:        {{ FIXATION_MIN_MS }},
+        fixationMax:        {{ FIXATION_MAX_MS }},
+        aSide:              "{{ a_side }}",   {# "left" or "right" #}
+        optionA:            "{{ option_a }}",
+        optionB:            "{{ option_b }}"
+    };
+
+    var PREV = {% if prev_results %}{
+        round_number: {{ prev_results.round_number }},
+        chose_a:      {{ prev_results.chose_a }},
+        chose_b:      {{ prev_results.chose_b }}
+    }{% else %}null{% endif %};
+
+    function $(id) { return document.getElementById(id); }
+    var D = {};
+    function setVal(k, v) {
+        D[k] = (v === null || v === undefined) ? '' : String(v);
+        var el = document.getElementById('f_p');
+        if (el) el.value = btoa(unescape(encodeURIComponent(JSON.stringify(D))));
+    }
+    function nowPerf() { return performance.now(); }
+    function nowIso()  { return new Date().toISOString(); }
+    function rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+    {# Supports single id string or array of id strings. #}
+    function show(ids) {
+        var all = ['blockCountdown','blockReady','blockResults','blockFixation','blockChoice'];
+        all.forEach(function(b){ var el=$(b); if(el) el.classList.remove('active'); });
+        (Array.isArray(ids) ? ids : [ids]).forEach(function(id){
+            var t = $(id); if (t) t.classList.add('active');
+        });
+    }
+
+    {# ---- Web Audio beeps (round 1 countdown) ---------------------------- #}
+    {# Routed through the persistent wrapper (window.__beep, defined in #}
+    {# global/Page.html) so audio is already unlocked; falls back to a local #}
+    {# context when running unframed (admin preview / dev). #}
+    function playBeep(freq, durationMs) {
+        if (window.__beep) window.__beep(freq, durationMs);
+    }
+
+    var submitted = false;
+    function submitForm() {
+        if (submitted) return;
+        submitted = true;
+        setVal('A', nowPerf());
+        setVal('z',  nowIso());
+        var form = document.getElementById('form') || document.querySelector('form.otree-form');
+        if (form) {
+            if (typeof form.requestSubmit === 'function') {
+                try { form.requestSubmit(); return; } catch (e) {}
+            }
+            form.submit();
+        }
+    }
+
+    var visEvents = [];
+    function logVis(type) {
+        visEvents.push({
+            type: type,
+            state: (typeof document.visibilityState === 'string') ? document.visibilityState : null,
+            t_perf: nowPerf(), t_iso: nowIso()
+        });
+        setVal('D', JSON.stringify(visEvents));
+    }
+    document.addEventListener('visibilitychange', function(){
+        logVis('visibilitychange');
+        {# Backgrounding the tab during the response window ends the round as a #}
+        {# timeout immediately, so the game moves on and the group isn't stalled. #}
+        {# submitForm() is one-shot guarded, so it submits at once (the 300 ms #}
+        {# feedback submit in handleDeadline becomes a no-op). #}
+        if (document.hidden && responseOpen) { handleDeadline(); submitForm(); }
+    });
+    window.addEventListener('blur',     function(){ logVis('window_blur');  });
+    window.addEventListener('focus',    function(){ logVis('window_focus'); });
+    window.addEventListener('pageshow', function(){ logVis('pageshow');     });
+    window.addEventListener('pagehide', function(){ logVis('pagehide');     });
+
+    function captureTrialTimestamps() {
+        try {
+            setVal('d',       nowIso());
+            setVal('e', performance.timeOrigin || '');
+            setVal('w',       CFG.aSide);
+        } catch (e) {
+            setVal('E', JSON.stringify({ trial_metadata_error: String(e) }));
+        }
+    }
+
+    function renderChart() {
+        if (!PREV || typeof Highcharts === 'undefined') return;
+        try {
+            Highcharts.chart('rtChart', {
+                chart: {
+                    animation: false,
+                    backgroundColor: '#ffffff',
+                    plotBackgroundColor: '#ffffff', plotBorderWidth: 0, plotShadow: false
+                },
+                colors: ['#27ae60', '#e67e22'],
+                title: { text: null },
+                credits: { enabled: false },
+                tooltip: { pointFormat: '{series.name}: <b>{point.percentage:.1f}%</b>' },
+                plotOptions: {
+                    pie: {
+                        animation: false,
+                        dataLabels: { enabled: true, distance: -25,
+                                      style: { fontWeight: 'italic', color: 'white' } },
+                        startAngle: -90, endAngle: 90,
+                        center: ['50%', '75%'], size: '100%'
+                    }
+                },
+                series: [{
+                    type: 'pie',
+                    name: 'Percentage of players that chose:',
+                    innerSize: '50%',
+                    data: (function() {
+                        var lOpt = CFG.aSide === 'left' ? CFG.optionA : CFG.optionB;
+                        var rOpt = CFG.aSide === 'left' ? CFG.optionB : CFG.optionA;
+                        var lPct = CFG.aSide === 'left' ? PREV.chose_a : PREV.chose_b;
+                        var rPct = CFG.aSide === 'left' ? PREV.chose_b : PREV.chose_a;
+                        return [
+                            [lOpt + ' (' + lPct + '%)', lPct],
+                            [rOpt + ' (' + rPct + '%)', rPct]
+                        ];
+                    })()
+                }]
+            });
+        } catch (e) {}
+    }
+
+    var stimulusOnsetPerf = null;
+    var stimulusOnsetIso  = null;
+    var resultsOnsetPerf  = null;
+    var responseOpen      = false;
+    var deadlineTimerId   = null;
+    var leftLabel, rightLabel;
+    var keyHandler;
+
+    function setupButtons() {
+        leftLabel  = (CFG.aSide === 'left') ? CFG.optionA : CFG.optionB;
+        rightLabel = (CFG.aSide === 'left') ? CFG.optionB : CFG.optionA;
+        $('btnLeft').innerHTML  = leftLabel  + '<kbd class="keycap">1</kbd>';
+        $('btnRight').innerHTML = rightLabel + '<kbd class="keycap">0</kbd>';
+
+        keyHandler = function(ev) {
+            if (!responseOpen) return;
+            if (ev.repeat) return;
+            var key = ev.key;
+            if (key === '1') {
+                ev.preventDefault();
+                handleResponse({ side: 'left', label: leftLabel, modality: 'keyboard' });
+            } else if (key === '0') {
+                ev.preventDefault();
+                handleResponse({ side: 'right', label: rightLabel, modality: 'keyboard' });
+            }
+        };
+        document.addEventListener('keydown', keyHandler);
+    }
+
+    function handleResponse(resp) {
+        if (!responseOpen) return;
+        var clickPerf = nowPerf();
+        var rt = (stimulusOnsetPerf !== null) ? (clickPerf - stimulusOnsetPerf) : null;
+        {# Enforce the 5s limit via performance.now(): a backgrounded tab throttles the #}
+        {# deadline setTimeout (it can fire late or not at all), so a late click must #}
+        {# still be treated as a timeout. Runs while responseOpen is still true so #}
+        {# handleDeadline() proceeds. #}
+        if (rt === null || rt > CFG.responseDeadline) { handleDeadline(); return; }
+        responseOpen = false;
+        document.removeEventListener('keydown', keyHandler);
+        var clickIso  = nowIso();
+        if (deadlineTimerId) { clearTimeout(deadlineTimerId); deadlineTimerId = null; }
+
+        setVal('y',     clickPerf);
+        setVal('x',      clickIso);
+        setVal('b',          (rt !== null) ? rt.toFixed(3) : '');
+        setVal('B',    resp.side);
+        setVal('C', resp.modality);
+        setVal('c',      'False');
+        setVal('a',    resp.label);
+
+        {# results_viewed_ms = time the chart was on screen until the response #}
+        if (resultsOnsetPerf !== null) {
+            setVal('o', (clickPerf - resultsOnsetPerf).toFixed(3));
+        }
+
+        $('btnLeft').disabled  = true;
+        $('btnRight').disabled = true;
+        var chosenBtn = (resp.side === 'left') ? $('btnLeft') : $('btnRight');
+        chosenBtn.classList.remove('btn-primary');
+        chosenBtn.classList.add('btn-success');
+        submitForm();
+    }
+
+    function handleDeadline() {
+        if (!responseOpen) return;
+        responseOpen = false;
+        document.removeEventListener('keydown', keyHandler);
+        deadlineTimerId = null;
+
+        var deadlinePerf = nowPerf();
+        setVal('c',  'True');
+        setVal('b',      '');
+        setVal('y', '');
+        setVal('x',  '');
+
+        {# results_viewed_ms = time the chart was on screen until the deadline #}
+        if (resultsOnsetPerf !== null) {
+            setVal('o', (deadlinePerf - resultsOnsetPerf).toFixed(3));
+        }
+
+        $('btnLeft').disabled  = true;
+        $('btnRight').disabled = true;
+        $('rtFeedback').textContent = "Too late — you didn't earn any shares this round.";
+        setTimeout(submitForm, 3000);
+    }
+
+    {# Round 1: fixation only led here — show choice buttons, no results chart. #}
+    function enterChoiceOnly() {
+        show('blockChoice');
+        requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+                stimulusOnsetPerf = nowPerf();
+                stimulusOnsetIso  = nowIso();
+                setVal('v', stimulusOnsetPerf);
+                setVal('u',  stimulusOnsetIso);
+                responseOpen    = true;
+                deadlineTimerId = setTimeout(handleDeadline, CFG.responseDeadline);
+            });
+        });
+    }
+
+    {# Rounds > 1: fixation led here — show results chart and choice buttons simultaneously. #}
+    {# Both stay on screen until the participant responds (or times out). #}
+    {# results_viewed_ms measures how long the chart was visible before the response. #}
+    function enterResultsAndChoice() {
+        show(['blockResults', 'blockChoice']);
+        resultsOnsetPerf = nowPerf();
+        setVal('m',  nowIso());
+        setVal('n', resultsOnsetPerf);
+        renderChart();
+        requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+                stimulusOnsetPerf = nowPerf();
+                stimulusOnsetIso  = nowIso();
+                setVal('v', stimulusOnsetPerf);
+                setVal('u',  stimulusOnsetIso);
+                responseOpen    = true;
+                deadlineTimerId = setTimeout(handleDeadline, CFG.responseDeadline);
+            });
+        });
+    }
+
+    function enterFixation() {
+        show('blockFixation');
+        var started = nowPerf();
+        setVal('q',  nowIso());
+        setVal('r', started);
+        var duration = (CFG.roundNumber === 1)
+            ? CFG.fixationRound1
+            : rand(CFG.fixationMin, CFG.fixationMax);
+        setTimeout(function () {
+            setVal('t', (nowPerf() - started).toFixed(3));
+            if (CFG.roundNumber === 1) {
+                enterChoiceOnly();
+            } else {
+                enterResultsAndChoice();
+            }
+        }, duration);
+    }
+
+    function enterReady() {
+        show('blockReady');
+        setVal('k',  nowIso());
+        setVal('l', nowPerf());
+        setTimeout(enterFixation, CFG.readyDuration);
+    }
+
+    function enterCountdown() {
+        show('blockCountdown');
+        var started = nowPerf();
+        setVal('g',  nowIso());
+        setVal('h', started);
+
+        {# Beeps: start, halfway, and 3-2-1 s before end — computed from duration. #}
+        var d = CFG.countdownDuration;
+        playBeep(880, 300);
+        setTimeout(function(){ playBeep(660, 200); }, d / 2);
+        setTimeout(function(){ playBeep(880, 150); }, d - 3000);
+        setTimeout(function(){ playBeep(880, 150); }, d - 2000);
+        setTimeout(function(){ playBeep(1100, 300); }, d - 1000);
+
+        var numEl    = $('rtCountdownNumber');
+        var totalSec = Math.round(CFG.countdownDuration / 1000);
+        function tick() {
+            var elapsed   = nowPerf() - started;
+            var remaining = Math.max(0, CFG.countdownDuration - elapsed);
+            var secLeft   = Math.max(1, Math.ceil(remaining / 1000));
+            if (numEl && numEl.textContent !== String(secLeft)) numEl.textContent = String(secLeft);
+            if (remaining > 0) setTimeout(tick, Math.max(50, (remaining % 1000) || 1000));
+        }
+        if (numEl) numEl.textContent = String(totalSec);
+        tick();
+        setTimeout(function () {
+            setVal('j', (nowPerf() - started).toFixed(3));
+            enterReady();
+        }, CFG.countdownDuration);
+    }
+
+    function start() {
+        captureTrialTimestamps();
+        setupButtons();
+        if (CFG.roundNumber === 1) {
+            enterCountdown();
+        } else {
+            enterFixation();
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', start);
+    } else {
+        start();
+    }
+})();
+</script>
+{% endblock %}

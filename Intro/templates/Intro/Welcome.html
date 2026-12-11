@@ -1,0 +1,67 @@
+{% extends "global/Page.html" %}
+{% load otree static %}
+
+{% block title %}
+    <p style="text-align: center; color: #017AFF">Welcome</p>
+{% endblock %}
+
+{% block content %}
+
+
+
+    <p style="text-align: center;">
+    
+        Welcome to our study! Please note that since the study at hand is a group study, 
+        you have a limited amount of time on each page, after which you are automatically 
+        redirected to the next one. This rule is used to ensure that the study finishes
+        for everyone in a timely manner. Therefore, <b>we would kindly ask you to make 
+        sure you remain focused on the study for its full duration</b>. The full study
+         is expected to take a maximum of 30 minutes (including wait times!).
+    
+        In this study you can earn a bonus of up to <b>£{{ max_reward }}</b>, depending
+         on your decisions in the games.
+    </p>
+
+    <p style="text-align: center; color:#555;">
+        You have <b>{{ limit_minutes }} minutes</b> to read the instructions and reach
+        the game. A countdown is shown at the top of every page; if the time runs out
+        you will be taken straight into the game.
+
+        Please seat comfortably in your chair, place the device on a stable surface in 
+        front of you at a comfortable height and distance, and make sure you are in a quiet environment.
+        Please make sure you are not interrupted during the study.
+
+        <b>Do not close this window or leave it at any time throughout the study - it may cause you to be dropped out from the experiment</b>. 
+
+        The study has two parts: the first part is a game, and the second part is a survey. 
+        
+    </p>
+
+    {# withdrew is submitted with the form: 0 = participate, 1 = decline. #}
+    <input type="hidden" name="withdrew" value="0" id="f_withdrew">
+
+    <br>
+    <div style="text-align: center">
+        {% next_button %}
+        <button type="button" id="declineBtn" class="btn btn-danger"
+                style="margin-left:14px;">I don't want to participate</button>
+    </div>
+
+    <script>
+    (function () {
+        'use strict';
+        var form = document.getElementById('form') || document.querySelector('form.otree-form');
+        var btn  = document.getElementById('declineBtn');
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+            document.getElementById('f_withdrew').value = '1';
+            if (!form) return;
+            if (typeof form.requestSubmit === 'function') {
+                try { form.requestSubmit(); return; } catch (e) {}
+            }
+            form.submit();
+        });
+    })();
+    </script>
+
+{% endblock %}

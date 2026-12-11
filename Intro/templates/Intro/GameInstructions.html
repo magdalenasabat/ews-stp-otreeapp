@@ -1,0 +1,136 @@
+{% extends "global/Page.html" %}
+{% load otree static %}
+
+{% block title %}
+    <p style="text-align: center; color: #017AFF">Welcome to the board</p>
+{% endblock %}
+
+{% block content %}
+<style>
+    .payoff-table {
+        max-width: 640px; margin: 16px auto;
+        text-align: center; border-collapse: collapse;
+    }
+    .payoff-table th, .payoff-table td {
+        padding: 6px 10px; border: 1px solid #ccc;
+    }
+    .payoff-table thead th { background: #017AFF; color: #fff; }
+</style>
+
+<h4 style="color:#017AFF; margin-bottom:16px;">How your earnings work</h4>
+
+<p>
+    You were an excellent employee and got invited to the Board of Directors. You and other board
+    members will now be making decisions collectively on which products should be released, by voting
+    in multiple rounds. Voting for winning products earns you paid shares.
+    <b>However, the sooner everyone agrees which product to release, the more everyone earns.</b>
+</p>
+
+<h5 style="color:#017AFF; margin-top:20px;">Generated revenue shrinks each round</h5>
+<p>
+    Releasing a product generates revenue in <b>Game Currency (GC)</b> that is split between all board members.
+    The longer it takes the board to agree on the product to launch, the more the product's novelty wears off and
+    less revenue it generates. The table below shows the revenue generated depending on the round in which the product is released:
+</p>
+
+<table class="payoff-table">
+    <thead>
+        <tr><th>Consensus round</th>
+            {% for row in payoff_rows %}<th>{{ row.round }}</th>{% endfor %}
+            <th>…</th><th>{{ last_round }}</th><th>No launch</th></tr>
+    </thead>
+    <tbody>
+        <tr><th>Generated revenue (Game Currency)</th>
+            {% for row in payoff_rows %}<td>{{ row.rev }}</td>{% endfor %}
+            <td>…</td><td>{{ last_rev }}</td><td><b>0</b></td></tr>
+    </tbody>
+</table>
+
+<p>
+    The game ends as soon as <b>every board member votes for the same product in the same
+    round</b>. If all {{ num_rounds }} rounds pass without full agreement, no product is launched and
+    <b>everyone earns 0 GC</b>.
+</p>
+
+<h5 style="color:#017AFF; margin-top:20px;">You earn shares by voting</h5>
+<p>
+    <b>Every time you vote for a product, you earn 1 share of that product.</b>
+    If you vote for Tao in three rounds, you hold 3 shares of Tao. If you also vote
+    for Eta in one round, you hold 1 share of Eta. Only shares of the product that
+    actually gets released are worth anything — shares of the losing product are worth 0 GC.
+</p>
+
+<h5 style="color:#017AFF; margin-top:20px;">The generated revenue is split by shares of the winning product</h5>
+<p>
+    Once a product is released, the generated revenue is divided among the board members in
+    proportion to how many shares of <em>that</em> product each person earned across
+    all rounds. In other words:
+</p>
+<p style="text-align:center; font-style:italic; font-size:16px; margin:10px 0;">
+    your GC = (your shares of the winning product) ÷ (total shares of the winning product across all board members) × generated revenue (GC)
+</p>
+
+<h5 style="color:#017AFF; margin-top:20px;">Game Currency converts to real money</h5>
+<p>
+    The Game Currency (GC) you earn is converted into a <b>real cash bonus</b> at the end of
+    the study. Throughout the game <b>1 GC ≈ £{{ gc_pounds }}</b> — the more GC you earn,
+    the larger your bonus.
+</p>
+
+<h5 style="color:#017AFF; margin-top:20px;">Working example</h5>
+<p>
+    Three board members — Lotte, Jesse, and Otto — played {{ ex_round }} rounds. In round
+    {{ ex_round }} they all voted for Tao, so <b>Tao is released and the pot is {{ ex_revenue }} GC</b>
+    (consensus in round {{ ex_round }}). Here is what each of them voted, and what they earn:
+</p>
+<table class="payoff-table">
+    <thead>
+        <tr><th>Round</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th>
+            <th>Tao shares</th><th>GC awarded</th><th>≈ real money</th></tr>
+    </thead>
+    <tbody>
+        {% for p in example %}
+        <tr><th>{{ p.name }}</th>
+            {% for v in p.votes %}<td>{{ v }}</td>{% endfor %}
+            <td>{{ p.shares }}</td><th>{{ p.gc }} GC</th><th>£{{ p.pounds }}</th></tr>
+        {% endfor %}
+    </tbody>
+</table>
+<p style="text-align:center; font-size:14px; color:#555; max-width:640px; margin:8px auto 16px;">
+    All Tao shares add up to {{ ex_total_shares }}. Each Tao share is worth
+    {{ ex_revenue }} ÷ {{ ex_total_shares }} = <b>{{ ex_per_share }} GC</b>.<br>
+    {% for p in example %}
+        {{ p.name }}: {{ p.shares }} × {{ ex_per_share }} = {{ p.gc }} GC ≈ £{{ p.pounds }}.<br>
+    {% endfor %}
+    Notice that Otto voted Eta in rounds 1–4: those Eta shares earn him 0 GC because
+    Eta wasn't released.
+</p>
+
+<div style="background:#f0f7ff; border-left:4px solid #017AFF;
+            padding:12px 16px; border-radius:4px; margin:16px 0; font-size:15px;">
+    <b>Key takeaways:</b>
+    <ol style="margin:6px 0 0 0; padding-left:20px;">
+        <li>It pays to be <b>consistent</b> — committing early gives you more shares of the eventual winner.</li>
+        <li>It pays to <b>coordinate</b> — the pot is only released when the board reaches consensus.</li>
+    </ol>
+</div>
+
+<br>
+<div style="text-align: center">
+    {% next_button %}
+</div>
+
+<script>
+(function () {
+    'use strict';
+    {# Spacebar advances the page. #}
+    document.addEventListener('keydown', function (e) {
+        if (e.code !== 'Space') return;
+        var tag = document.activeElement ? document.activeElement.tagName : '';
+        if (['INPUT','TEXTAREA','SELECT','BUTTON'].indexOf(tag) !== -1) return;
+        var nb = document.querySelector('button[name="next"], .otree-btn-next, #form-submit-button');
+        if (nb && nb.offsetParent !== null && !nb.disabled) { e.preventDefault(); nb.click(); }
+    });
+})();
+</script>
+{% endblock %}

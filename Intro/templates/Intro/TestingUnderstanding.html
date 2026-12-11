@@ -1,0 +1,207 @@
+{% extends "global/Page.html" %}
+{% load otree static %}
+
+{% block title %}
+    <p style="text-align: center; color: #017AFF">Understanding of the task</p>
+{% endblock %}
+
+{% block content %}
+<style>
+    .uq            { max-width: 620px; margin: 0 auto 26px; text-align: center; display: none; }
+    .uq.active     { display: block; }
+    .uq-statement  { font-style: italic; }
+    .uq-btns       { margin: 16px 0; }
+    .uq-btns .btn  { margin: 0 10px; }
+    .uq-feedback   { margin-top: 8px; }
+    .uq-correct    { color: limegreen; }
+    .uq-wrong      { color: red; }
+    .uq-next-hint  { color: #888; font-size: 13px; margin-top: 6px; margin-bottom: 0; }
+
+    {# Keycap badge inside the True/False buttons (the "press 1 / 0" cue) #}
+    .keycap {
+        display: inline-block; min-width: 1.4em; margin-left: 8px;
+        padding: 1px 7px; font-family: "Courier New", monospace;
+        font-weight: 700; font-size: 0.72em; line-height: 1.2;
+        color: #017AFF; background: #fff; border: 2px solid #017AFF;
+        border-radius: 6px; box-shadow: 0 2px 0 #017AFF; vertical-align: middle;
+    }
+    .btn-success .keycap, .btn-danger .keycap { color: #fff; border-color: #fff; box-shadow: 0 2px 0 rgba(0,0,0,.15); }
+</style>
+
+<p style="text-align: center;">
+    Below are 5 questions testing your understanding of the task. Answer each one — the correct
+    answer and a short explanation appear before you continue to the next question.
+</p>
+<br>
+
+{# Correctness and explanations are decided on the server (Intro/pages.py
+   TestingUnderstanding.live_method) so the answer key never reaches the browser.
+   Each button only carries the label it shows (data-a = T/F). Keys 1/0 map by
+   position: 1 = left (True) button, 0 = right (False) button. #}
+
+<div class="uq active" id="uq1">
+    <p class="uq-statement">Your task in each round is to vote for one of the two products by clicking a button.</p>
+    <div class="uq-btns">
+        <button type="button" class="btn btn-primary btn-large uq-ans" data-q="1" data-a="T">True<kbd class="keycap">1</kbd></button>
+        <button type="button" class="btn btn-primary btn-large uq-ans" data-q="1" data-a="F">False<kbd class="keycap">0</kbd></button>
+    </div>
+    <p class="uq-feedback" style="display:none;"></p>
+    <div class="uq-next-holder" style="display:none;">
+        <button type="button" class="btn btn-primary uq-next">Next →</button>
+        <p class="uq-next-hint">Press spacebar to continue</p>
+    </div>
+</div>
+
+<div class="uq" id="uq2">
+    <p class="uq-statement">After each round, you are shown a chart of how the votes were split between the two products.</p>
+    <div class="uq-btns">
+        <button type="button" class="btn btn-primary btn-large uq-ans" data-q="2" data-a="T">True<kbd class="keycap">1</kbd></button>
+        <button type="button" class="btn btn-primary btn-large uq-ans" data-q="2" data-a="F">False<kbd class="keycap">0</kbd></button>
+    </div>
+    <p class="uq-feedback" style="display:none;"></p>
+    <div class="uq-next-holder" style="display:none;">
+        <button type="button" class="btn btn-primary uq-next">Next →</button>
+        <p class="uq-next-hint">Press spacebar to continue</p>
+    </div>
+</div>
+
+<div class="uq" id="uq3">
+    <p class="uq-statement">The revenue generated from the released New Product depends on the number of rounds it took you and the other participants to reach a consensus.</p>
+    <div class="uq-btns">
+        <button type="button" class="btn btn-primary btn-large uq-ans" data-q="3" data-a="T">True<kbd class="keycap">1</kbd></button>
+        <button type="button" class="btn btn-primary btn-large uq-ans" data-q="3" data-a="F">False<kbd class="keycap">0</kbd></button>
+    </div>
+    <p class="uq-feedback" style="display:none;"></p>
+    <div class="uq-next-holder" style="display:none;">
+        <button type="button" class="btn btn-primary uq-next">Next →</button>
+        <p class="uq-next-hint">Press spacebar to continue</p>
+    </div>
+</div>
+
+<div class="uq" id="uq4">
+    <p class="uq-statement">In the task, Tao was the released New Product. Jan endorsed Tao 5 times and Hans endorsed Tao 7 times. Jan earns more GC.</p>
+    <div class="uq-btns">
+        <button type="button" class="btn btn-primary btn-large uq-ans" data-q="4" data-a="T">True<kbd class="keycap">1</kbd></button>
+        <button type="button" class="btn btn-primary btn-large uq-ans" data-q="4" data-a="F">False<kbd class="keycap">0</kbd></button>
+    </div>
+    <p class="uq-feedback" style="display:none;"></p>
+    <div class="uq-next-holder" style="display:none;">
+        <button type="button" class="btn btn-primary uq-next">Next →</button>
+        <p class="uq-next-hint">Press spacebar to continue</p>
+    </div>
+</div>
+
+<div class="uq" id="uq5">
+    <p class="uq-statement">A new product is released and revenue realised in the round when all employees endorse the same New Product.</p>
+    <div class="uq-btns">
+        <button type="button" class="btn btn-primary btn-large uq-ans" data-q="5" data-a="T">True<kbd class="keycap">1</kbd></button>
+        <button type="button" class="btn btn-primary btn-large uq-ans" data-q="5" data-a="F">False<kbd class="keycap">0</kbd></button>
+    </div>
+    <p class="uq-feedback" style="display:none;"></p>
+    <div class="uq-next-holder" style="display:none;">
+        <button type="button" class="btn btn-primary uq-next">Next →</button>
+        <p class="uq-next-hint">Press spacebar to continue</p>
+    </div>
+</div>
+
+{# The real oTree submit button, clicked programmatically after Q5. #}
+<div id="uq-submit" style="display:none;">{% next_button %}</div>
+
+{# Flow: a click sends {q, a} via liveSend; the server stores und<q> and replies
+   with {q, ok, x} (ok = correct?, x = explanation HTML). If no reply arrives in
+   4 s (socket trouble), the Next button is revealed anyway so nobody gets stuck;
+   the server still records the answer if the message got through. #}
+<script>
+(function () {
+    'use strict';
+    function byId(id) { return document.getElementById(id); }
+
+    var TOTAL = 5;
+    var current = 1;
+
+    function showQuestion(n) {
+        for (var i = 1; i <= TOTAL; i++) {
+            byId('uq' + i).classList.toggle('active', i === n);
+        }
+        current = n;
+        window.scrollTo(0, 0);
+    }
+
+    function revealNext(block) {
+        block.querySelector('.uq-next-holder').style.display = 'block';
+    }
+
+    function answer(btn) {
+        var q     = btn.getAttribute('data-q');
+        var block = byId('uq' + q);
+        if (block.getAttribute('data-answered')) return;
+        block.setAttribute('data-answered', '1');
+        block._picked = btn;
+
+        Array.prototype.forEach.call(block.querySelectorAll('.uq-ans'), function (b) {
+            b.disabled = true;
+        });
+        btn.classList.remove('btn-primary');
+        btn.classList.add('btn-secondary');
+
+        try { liveSend({ q: parseInt(q, 10), a: btn.getAttribute('data-a') }); } catch (e) {}
+        block._fallback = setTimeout(function () { revealNext(block); }, 4000);
+    }
+
+    window.liveRecv = function (msg) {
+        if (!msg || !msg.q) return;
+        var block = byId('uq' + msg.q);
+        if (!block) return;
+        if (block._fallback) { clearTimeout(block._fallback); block._fallback = null; }
+        var btn = block._picked;
+        if (btn) {
+            btn.classList.remove('btn-secondary');
+            btn.classList.add(msg.ok ? 'btn-success' : 'btn-danger');
+        }
+        var fb = block.querySelector('.uq-feedback');
+        fb.innerHTML = 'Your answer is <span class="' + (msg.ok ? 'uq-correct' : 'uq-wrong') + '">'
+                     + (msg.ok ? 'correct' : 'wrong') + '</span>. ' + (msg.x || '');
+        fb.style.display = 'block';
+        revealNext(block);
+    };
+
+    function advance(q) {
+        var n = parseInt(q, 10);
+        if (n < TOTAL) {
+            showQuestion(n + 1);
+        } else {
+            var nb = document.querySelector('#uq-submit .otree-btn-next, #uq-submit button[name="next"], #uq-submit #form-submit-button');
+            if (nb) nb.click();
+        }
+    }
+
+    Array.prototype.forEach.call(document.querySelectorAll('.uq-ans'), function (btn) {
+        btn.addEventListener('click', function () { answer(btn); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.uq-next'), function (btn) {
+        btn.addEventListener('click', function () {
+            advance(btn.closest('.uq').id.replace('uq', ''));
+        });
+    });
+
+    document.addEventListener('keydown', function (e) {
+        var block = byId('uq' + current);
+        if (!block) return;
+        if (e.code === 'Space') {
+            var holder = block.querySelector('.uq-next-holder');
+            if (holder && holder.style.display !== 'none') {
+                e.preventDefault();
+                advance(current);
+            }
+            return;
+        }
+        if (block.getAttribute('data-answered')) return;
+        if (e.key === '1' || e.key === '0') {
+            e.preventDefault();
+            var btns = block.querySelectorAll('.uq-ans');
+            (e.key === '1' ? btns[0] : btns[1]).click();
+        }
+    });
+})();
+</script>
+{% endblock %}

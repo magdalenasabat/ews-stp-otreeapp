@@ -1,0 +1,26 @@
+{% extends "global/Page.html" %}
+{% load otree static %}
+
+{% block title %}
+    <p style="text-align: center; color: #017AFF">New board meeting</p>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 560px; margin: 0 auto; font-family: system-ui, sans-serif;">
+    <p style="font-size: 18px;">
+        <b>The previous game has ended. You are now attending a new board meeting.</b>
+    </p>
+    <p>
+        This time the board must decide between two different products:
+        <b>{{ option_a }}</b> and <b>{{ option_b }}</b>. The rules are exactly the same as before —
+        vote each round, reach unanimous consensus to launch, earn more GC by
+        agreeing sooner.
+    </p>
+    <p>
+        The team composition and payoff structure are unchanged. Respond as
+        quickly and accurately as you can.
+    </p>
+</div>
+<br>
+<div style="text-align: center">{% next_button %}</div>
+{% endblock %}

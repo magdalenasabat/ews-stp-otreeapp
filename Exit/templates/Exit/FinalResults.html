@@ -1,0 +1,43 @@
+{% extends "global/Page.html" %}
+{% load otree static %}
+
+{% block title %}
+    <p style="text-align: center; color: #017AFF">Your total earnings</p>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 600px; margin: 0 auto; font-family: system-ui, sans-serif; line-height: 1.6; text-align: center;">
+
+    <p style="font-size: 16px; margin-bottom: 18px;">
+        That was the last board meeting. Across all 5 meetings you earned:
+    </p>
+
+    <div style="background: #eafaf1; border-left: 5px solid #27ae60;
+                padding: 20px 24px; border-radius: 6px; margin: 0 auto 24px;
+                display: inline-block;">
+        <p style="font-size: 26px; font-weight: 700; color: #017AFF; margin: 0;">
+            {{ cumulative_gc }} GC ≈ £{{ cumulative_pounds_str }}
+        </p>
+    </div>
+
+    <p style="font-size: 16px; color: #555;">
+        Thank you for taking part. Click <em>Next</em> to continue to a short
+        final questionnaire.
+    </p>
+
+    <br>
+    <div style="text-align: center;">{% next_button %}</div>
+
+</div>
+
+<script>
+document.addEventListener('keydown', function(e) {
+    if (e.code !== 'Space') return;
+    var tag = document.activeElement ? document.activeElement.tagName : '';
+    if (['INPUT','TEXTAREA','SELECT','BUTTON'].indexOf(tag) !== -1) return;
+    e.preventDefault();
+    var btn = document.querySelector('button[name="next"], .otree-btn-next, #form-submit-button');
+    if (btn && !btn.disabled) btn.click();
+});
+</script>
+{% endblock %}

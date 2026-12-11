@@ -1,0 +1,101 @@
+{% extends "global/Page.html" %}
+{% load otree static %}
+
+{% block title %}
+    <p style="text-align: center; color: #017AFF">Board meeting — final result</p>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 600px; margin: 0 auto; font-family: system-ui, sans-serif; line-height: 1.6;">
+
+{% if consensus_reached %}
+
+    {# ---- Consensus reached ---- #}
+    <div style="background: #eafaf1; border-left: 5px solid #27ae60;
+                padding: 16px 20px; border-radius: 6px; margin-bottom: 24px;">
+        <p style="font-size: 20px; font-weight: 700; margin: 0 0 6px 0; color: #1e8449;">
+            ✓ The board reached consensus in round {{ consensus_round }}!
+        </p>
+        <p style="margin: 0; font-size: 16px; color: #1e8449;">
+            All members endorsed <b>{{ winning_product }}</b>,
+            generating <b>{{ revenue }} GC</b> in revenue.
+        </p>
+    </div>
+
+    <h4 style="margin-bottom: 8px;">Your earnings</h4>
+    <p>
+        You endorsed <b>{{ winning_product }}</b> in
+        <b>{{ player_shares }}</b> of {{ consensus_round }} rounds,
+        giving you <b>{{ player_share_pct }}%</b> of the total
+        {{ winning_product }} shares issued ({{ player_shares }} out of {{ total_shares }}).
+    </p>
+    <p style="font-size: 22px; font-weight: 700; color: #017AFF; margin: 12px 0;">
+        You earned {{ player_gc }} GC (≈ £{{ player_pounds_str }}).
+    </p>
+
+{% else %}
+
+    {# ---- No consensus ---- #}
+    <div style="background: #fef9e7; border-left: 5px solid #e67e22;
+                padding: 16px 20px; border-radius: 6px; margin-bottom: 24px;">
+        <p style="font-size: 20px; font-weight: 700; margin: 0 0 6px 0; color: #b9770e;">
+            The board did not reach agreement within {{ max_rounds }} rounds.
+        </p>
+        <p style="margin: 0; font-size: 16px; color: #b9770e;">
+            No product was launched — all members earn <b>0 GC</b>.
+        </p>
+    </div>
+
+    <p>
+        Coordination under time pressure is genuinely difficult. Thank you for
+        your effort.
+    </p>
+    <p style="font-size: 15px; color:#555;">
+        You earned <b>0 GC</b> this meeting.
+    </p>
+
+{% endif %}
+
+    {# ---- Final-round vote distribution (same donut as during the game) ---- #}
+    <p style="text-align:center; font-weight:600; margin: 18px 0 2px;">Final vote split (round {{ consensus_round }})</p>
+    <div id="goChart" style="min-width:310px; max-width:400px; height:250px; margin:0 auto;"></div>
+
+    {# ---- Transition to questionnaire ---- #}
+    <hr style="margin: 28px 0; border-color: #ddd;">
+    {# <p style="font-size: 16px;">
+        <b>That concludes both board meetings.</b> You will now complete a short
+        questionnaire. Please answer each question as honestly as you can —
+        there are no right or wrong answers.
+    </p> #}
+
+    <br>
+    <div style="text-align: center;">{% next_button %}</div>
+
+</div>
+
+<script src="https://code.highcharts.com/highcharts.js"></script>
+<script>
+(function () {
+    'use strict';
+    if (typeof Highcharts === 'undefined') return;
+    var aSide = "{{ a_side }}";
+    var optA = "{{ option_a }}", optB = "{{ option_b }}";
+    var aPct = {{ chart_a_pct }}, bPct = {{ chart_b_pct }};
+    var lOpt = aSide === 'left' ? optA : optB;
+    var rOpt = aSide === 'left' ? optB : optA;
+    var lPct = aSide === 'left' ? aPct : bPct;
+    var rPct = aSide === 'left' ? bPct : aPct;
+    Highcharts.chart('goChart', {
+        chart: { animation:false, backgroundColor:'#ffffff', plotBackgroundColor:'#ffffff', plotBorderWidth:0, plotShadow:false },
+        colors: ['#27ae60', '#e67e22'],
+        title: { text: null },
+        credits: { enabled:false },
+        tooltip: { pointFormat: '{series.name}: <b>{point.percentage:.1f}%</b>' },
+        plotOptions: { pie: { animation:false, dataLabels:{ enabled:true, distance:-25, style:{ fontWeight:'italic', color:'white' } },
+                              startAngle:-90, endAngle:90, center:['50%','75%'], size:'100%' } },
+        series: [{ type:'pie', name:'Vote share', innerSize:'50%',
+                   data: [ [lOpt+' ('+lPct+'%)', lPct], [rOpt+' ('+rPct+'%)', rPct] ] }]
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "global/Page.html" %}
+{% load otree static %}
+
+{% block title %}
+    <p style="text-align: center; color: #017AFF">Your first time on the board!</p>
+{% endblock %}
+
+{% block content %}
+
+<p style="text-align: center; font-size: 18px;"><b>Let's start!</b></p>
+
+<p>
+    The company is developing two <b>New Products: Tao and Eta</b>.
+    Only one will be released. Your job as a board member is to vote each round for
+    the product you want the group to launch.
+</p>
+<p>
+    You vote by pressing <b>1</b> (left option) or <b>0</b> (right option) on your keyboard.
+    Place your <b>left index finger on 1</b> and your <b>right index finger on 0</b> now.
+    You have <b>5 seconds</b> to respond each round — no countdown timer is shown, so respond as quickly as you can.
+    If you do not respond within 5 seconds, you won't earn any shares for that round.
+</p>
+<p>
+    After each round you will see <b>how the votes were split</b>, then make your next choice.
+    Remember: the game ends when <em>everyone</em> votes for the same product in the same round.
+</p>
+
+<br>
+<div style="text-align: center">
+    {% next_button %}
+</div>
+
+<script>
+(function () {
+    'use strict';
+    {# Spacebar advances the page. #}
+    document.addEventListener('keydown', function (e) {
+        if (e.code !== 'Space') return;
+        var tag = document.activeElement ? document.activeElement.tagName : '';
+        if (['INPUT','TEXTAREA','SELECT','BUTTON'].indexOf(tag) !== -1) return;
+        var nb = document.querySelector('button[name="next"], .otree-btn-next, #form-submit-button');
+        if (nb && nb.offsetParent !== null && !nb.disabled) { e.preventDefault(); nb.click(); }
+    });
+})();
+</script>
+{% endblock %}

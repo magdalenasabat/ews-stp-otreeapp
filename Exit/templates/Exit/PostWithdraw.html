@@ -1,0 +1,51 @@
+{% extends "global/Page.html" %}
+{% load otree static %}
+
+{% block title %}
+    <p style="text-align: center; color: #555">Thank you for your time</p>
+{% endblock %}
+
+{% block content %}
+{#
+  This page is the terminal sink for participants who declined to participate
+  (the "I don't want to participate" button on Welcome). is_displayed=True for
+  them; False for everyone else. If a withdrew participant refreshes the browser,
+  navigates back, or re-enters the experiment URL, oTree will eventually route
+  them here (every page in between has is_displayed False for withdrew). This
+  script then redirects them to Prolific.
+
+  We redirect via inline JS that targets the TOP window (window.top) so it
+  breaks out of the wrapper iframe — Prolific refuses to load inside a frame,
+  and a <meta refresh> cannot target the top context. A manual link
+  (target="_top") is provided as the final fallback.
+#}
+
+<div style="max-width: 540px; margin: 40px auto; text-align: center; font-family: system-ui, sans-serif;">
+    <p style="font-size: 18px;">
+        You chose not to participate. That is completely fine.
+    </p>
+    <p>
+        Your data has not been recorded. You will now be redirected to Prolific.
+    </p>
+    <p style="margin-top: 20px;">
+        If you are not redirected automatically,
+        <a href="{{ prolific_nosubmission_url }}" target="_top" id="redirect-link">click here</a>.
+    </p>
+</div>
+
+<script>
+(function () {
+    'use strict';
+    var url = '{{ prolific_nosubmission_url|safe }}';
+    {# Break OUT of the wrapper iframe — Prolific refuses to load in a frame. #}
+    var top = window.top || window;
+    try {
+        {# Replace history entry so the user can't hit Back into the experiment. #}
+        top.location.replace(url);
+    } catch (e) {
+        {# Fallback: assign instead of replace (rare path). #}
+        top.location.href = url;
+    }
+})();
+</script>
+{% endblock %}
