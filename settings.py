@@ -73,11 +73,12 @@ ROOMS = [
 # to 'DEMO' or comment it out.)
 AUTH_LEVEL = 'STUDY'
 
-# The admin USERNAME is fixed here. The admin PASSWORD and SECRET_KEY are never
-# written in this file: in production (OTREE_PRODUCTION=1) they MUST
-# come from environment variables: there is deliberately no fallback, so a
+# The admin USERNAME is fixed here. The admin PASSWORD is never written in this
+# file: in production (OTREE_PRODUCTION=1) it MUST come from the environment
+# variable OTREE_ADMIN_PASSWORD; there is deliberately no fallback, so a
 # misconfigured server refuses to start instead of running with a password that
-# is written in this file. The fallbacks below apply to local development only.
+# is written in this file. The password fallback below applies to local
+# development only. (SECRET_KEY is handled separately, further down.)
 _PRODUCTION = os.environ.get('OTREE_PRODUCTION') not in (None, '', '0')
 
 
@@ -97,8 +98,12 @@ DEMO_PAGE_INTRO_HTML = """
 Here are some oTree games.
 """
 
-# Don't share this with anybody.
-SECRET_KEY = _required_env('OTREE_SECRET_KEY', 'dev-only-secret-key')
+# SECRET_KEY signs admin login cookies and participant sessions; oTree will not
+# start without one. It is fixed here (as in oTree's own project template) so the
+# server needs no extra environment variable; OTREE_SECRET_KEY overrides it if set.
+# oTree mixes the admin password into its signing secret, so this key alone does
+# not let anyone forge a login. Don't share it anyway.
+SECRET_KEY = os.environ.get('OTREE_SECRET_KEY') or 'n3PWDeW_f_kRTpwqhaHZRGo516imheT0VqUZN-MteEvYzfb2_VY'
 
 # Apps listed in SESSION_CONFIGS do not need to be repeated here.
 INSTALLED_APPS = ['otree']

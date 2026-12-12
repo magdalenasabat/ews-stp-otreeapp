@@ -262,12 +262,12 @@ browser** through its Trial (converting it into the missed-deadline flow). On `d
 browser can stall the group indefinitely.
 
 **Required environment variables in production** (the server refuses to start without the first
-two when `OTREE_PRODUCTION` is set — there is no fallback in `settings.py`):
+one when `OTREE_PRODUCTION` is set — there is no fallback in `settings.py`):
 
 | Variable | Why |
 |---|---|
 | `OTREE_ADMIN_PASSWORD` | Admin password for user `social-tipping` (the admin sees bots, session vars and all data). |
-| `OTREE_SECRET_KEY` | Session signing. |
+| `OTREE_SECRET_KEY` | *Optional.* Session signing; overrides the fixed key in `settings.py`. |
 | `OTREE_PRODUCTION=1` | **`prodserver` does not set this by itself.** Without it oTree runs in debug mode and prints a *Debug info* panel (template variables, round/game counters) at the bottom of every participant page. |
 
 ### 5.1 What participants' browsers can see (bot-proofing)
